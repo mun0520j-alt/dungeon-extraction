@@ -6,6 +6,11 @@ using UnityEngine;
 
 public static class M8QuestValidation
 {
+    private static readonly HashSet<string> LegacyM8QuestIds = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "q01", "q02", "q03", "q04a", "q05a", "q06a", "q04b", "q05b", "q06b"
+    };
+
     [MenuItem("Dungeon Tools/QA/M8 Quest Data Validation")]
     public static void RunFromMenu()
     {
@@ -20,13 +25,16 @@ public static class M8QuestValidation
     public static string RunAll()
     {
         var failures = new List<string>();
-        QuestDefinition[] quests = QuestDefinitionDatabase.All.ToArray();
-        if (quests.Length != 9) failures.Add($"퀘스트 수 {quests.Length}, 기대 9");
-        if (quests.Select(q => q.Id).Distinct().Count() != quests.Length) failures.Add("quest_id 중복");
-        foreach (QuestDefinition quest in quests)
+        QuestDefinition[] allQuests = QuestDefinitionDatabase.All.ToArray();
+        QuestDefinition[] quests = allQuests.Where(q => LegacyM8QuestIds.Contains(q.Id)).ToArray();
+        if (quests.Length != LegacyM8QuestIds.Count)
+            failures.Add($"M8 회귀 퀘스트 수 {quests.Length}, 기대 {LegacyM8QuestIds.Count}");
+        if (allQuests.Select(q => q.Id).Distinct().Count() != allQuests.Length) failures.Add("quest_id 중복");
+        foreach (QuestDefinition quest in allQuests)
         {
-            if (!string.IsNullOrEmpty(quest.PrerequisiteId) && QuestDefinitionDatabase.Find(quest.PrerequisiteId) == null)
-                failures.Add($"{quest.Id}: 선행 퀘스트 {quest.PrerequisiteId} 없음");
+            foreach (string prerequisiteId in SplitPrerequisites(quest.PrerequisiteId))
+                if (QuestDefinitionDatabase.Find(prerequisiteId) == null)
+                    failures.Add($"{quest.Id}: 선행 퀘스트 {prerequisiteId} 없음");
             if (quest.RewardReputation < 0 || quest.RewardGold < 0) failures.Add($"{quest.Id}: 음수 보상");
         }
 
@@ -52,10 +60,20 @@ public static class M8QuestValidation
             failures.Add("우호도 레벨 기준 불일치");
 
         string summary = failures.Count == 0
-            ? "[M8 Quest Validation] PASS — 9개 정의/선행/분기/우호도 300/복합 납품/인레이드 운반/누적 생환 검증 완료"
+            ? $"[M8 Quest Validation] PASS — M8 회귀 9개/전체 {allQuests.Length}개 ID·선행/분기/우호도 300/복합 납품/인레이드 운반/누적 생환 검증 완료"
             : $"[M8 Quest Validation] FAIL {failures.Count}\n- {string.Join("\n- ", failures)}";
         if (failures.Count > 0) throw new InvalidOperationException(summary);
         return summary;
+    }
+
+    private static IEnumerable<string> SplitPrerequisites(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) yield break;
+        foreach (string part in value.Split('|'))
+        {
+            string id = part.Trim();
+            if (!string.IsNullOrEmpty(id)) yield return id;
+        }
     }
 
     private static void ValidateRouteTotal(IEnumerable<QuestDefinition> quests, QuestRoute route, List<string> failures)
