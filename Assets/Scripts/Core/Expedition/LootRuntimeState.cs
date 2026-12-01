@@ -135,11 +135,13 @@ public static partial class LootRuntimeState
 
     public static bool TryEquipFromBag(string instanceId)
     {
-        var item = runBag.Find(candidate => candidate.InstanceId == instanceId);
+        var item = FindCarriedByInstanceId(instanceId);
         if (item?.Definition == null) return Fail("장착할 아이템을 찾을 수 없습니다.");
         if (item.Definition.Type == LootItemType.Junk || item.Definition.Type == LootItemType.Consumable) return Fail("이 아이템은 장착할 수 없습니다.");
         if (item.Definition.Type == LootItemType.Bag) return TryEquipBagFromRunBag(item);
-        LootGridPlacement original = runBagGrid.Find(instanceId);
+        LootItemInstance sourceParent = FindRunParentBag(instanceId);
+        LootGridModel sourceGrid = sourceParent?.BagGrid ?? runBagGrid;
+        LootGridPlacement original = sourceGrid.Find(instanceId);
         if (original == null) return Fail("가방 배치 정보를 찾을 수 없습니다.");
         int originalX = original.X;
         int originalY = original.Y;
@@ -154,15 +156,16 @@ public static partial class LootRuntimeState
             LootItemData basicDefinition = LootItemDatabase.FindById(basicId);
             if (basicDefinition != null) previousForBag = new LootItemInstance(basicDefinition);
         }
-        runBagGrid.Remove(instanceId, out _);
-        runBag.Remove(item);
-        if (previousForBag != null && !runBagGrid.TryAutoPlace(previousForBag, out _))
+        sourceGrid.Remove(instanceId, out _);
+        bool sourceWasRoot = sourceParent == null;
+        if (sourceWasRoot) runBag.Remove(item);
+        if (previousForBag != null && !sourceGrid.TryAutoPlace(previousForBag, out _))
         {
-            runBag.Add(item);
-            runBagGrid.TryPlace(item, originalX, originalY, originalRotated);
+            if (sourceWasRoot) runBag.Add(item);
+            sourceGrid.TryPlace(item, originalX, originalY, originalRotated);
             return Fail("공간 부족");
         }
-        if (previousForBag != null) runBag.Add(previousForBag);
+        if (previousForBag != null && sourceWasRoot) runBag.Add(previousForBag);
         if (replacingBasic && previousForBag != null) unequippedBasicSlots.Add(item.Definition.Type);
         equippedLoot[item.Definition.Type] = item;
         RefreshBagCapacity();
@@ -454,7 +457,7 @@ public static partial class LootRuntimeState
 
     public static bool TryEquipFromStash(string instanceId)
     {
-        var item = stash.Find(candidate => candidate.InstanceId == instanceId);
+        var item = FindStoredItemRecursive(instanceId);
         if (item?.Definition == null) return Fail("장착할 아이템을 찾을 수 없습니다.");
         if (item.Definition.Type == LootItemType.Junk || item.Definition.Type == LootItemType.Consumable) return Fail("이 아이템은 장착할 수 없습니다.");
         if (item.Definition.Type == LootItemType.Bag)
@@ -463,9 +466,21 @@ public static partial class LootRuntimeState
                 currentBag.SetBagGrid(runBagGrid);
             else MoveAllRunBagItemsToStash();
         }
-        stash.Remove(item);
-        stashGrid?.Remove(item.InstanceId, out _);
-        if (equippedLoot.TryGetValue(item.Definition.Type, out var previous) && previous != null) StoreIncomingItem(previous);
+        LootItemInstance sourceParent = FindParentBag(instanceId);
+        LootGridModel sourceGrid = sourceParent?.BagGrid ?? stashGrid;
+        LootGridPlacement original = sourceGrid?.Find(instanceId);
+        if (original == null) return Fail("Stash 배치 정보를 찾을 수 없습니다.");
+        if (equippedLoot.TryGetValue(item.Definition.Type, out var previous) && previous != null
+            && !sourceGrid.CanPlace(previous, original.X, original.Y, original.Rotated)
+            && !HasFreeSpace(sourceGrid, previous)) return Fail("기존 장비를 돌려놓을 공간이 부족합니다.");
+        sourceGrid.Remove(item.InstanceId, out _);
+        bool sourceWasRoot = sourceParent == null;
+        if (sourceWasRoot) stash.Remove(item);
+        if (previous != null)
+        {
+            if (!sourceGrid.TryPlace(previous, original.X, original.Y, original.Rotated)) sourceGrid.TryAutoPlace(previous, out _);
+            if (sourceWasRoot) stash.Add(previous);
+        }
         equippedLoot[item.Definition.Type] = item;
         unequippedBasicSlots.Remove(item.Definition.Type);
         RefreshBagCapacity();
@@ -477,7 +492,7 @@ public static partial class LootRuntimeState
 
     public static bool TryEquipFromBaseCampBag(string instanceId)
     {
-        var item = runBag.Find(candidate => candidate.InstanceId == instanceId);
+        var item = FindCarriedByInstanceId(instanceId);
         if (item?.Definition == null) return Fail("장착할 아이템을 찾을 수 없습니다.");
         if (item.Definition.Type == LootItemType.Junk || item.Definition.Type == LootItemType.Consumable) return Fail("이 아이템은 장착할 수 없습니다.");
         if (item.Definition.Type == LootItemType.Bag)
@@ -489,10 +504,21 @@ public static partial class LootRuntimeState
         }
         else
         {
-            runBagGrid.Remove(instanceId, out _);
-            runBag.Remove(item);
+            LootItemInstance sourceParent = FindRunParentBag(instanceId);
+            LootGridModel sourceGrid = sourceParent?.BagGrid ?? runBagGrid;
+            LootGridPlacement original = sourceGrid.Find(instanceId);
+            if (original == null) return Fail("가방 배치 정보를 찾을 수 없습니다.");
+            if (equippedLoot.TryGetValue(item.Definition.Type, out var previous) && previous != null
+                && !HasFreeSpace(sourceGrid, previous)) return Fail("기존 장비를 돌려놓을 공간이 부족합니다.");
+            sourceGrid.Remove(instanceId, out _);
+            bool sourceWasRoot = sourceParent == null;
+            if (sourceWasRoot) runBag.Remove(item);
+            if (previous != null)
+            {
+                sourceGrid.TryAutoPlace(previous, out _);
+                if (sourceWasRoot) runBag.Add(previous);
+            }
         }
-        if (equippedLoot.TryGetValue(item.Definition.Type, out var previous) && previous != null) StoreIncomingItem(previous);
         equippedLoot[item.Definition.Type] = item;
         unequippedBasicSlots.Remove(item.Definition.Type);
         RefreshBagCapacity();

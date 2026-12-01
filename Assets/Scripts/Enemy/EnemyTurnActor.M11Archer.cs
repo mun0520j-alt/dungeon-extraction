@@ -32,7 +32,8 @@ public partial class EnemyTurnActor
             archerBowRenderer.flipX = spriteRenderer != null && spriteRenderer.flipX;
             archerBow.transform.localPosition = new Vector3(archerBowRenderer.flipX ? -0.22f : 0.22f, 0.08f, -0.03f);
         }
-        if (archerAimLine != null) archerAimLine.SetActive(visible);
+        // 몸체가 심야 은폐 상태여도 이미 조준을 시작한 선은 회피 가능성을 위해 유지한다.
+        if (archerAimLine != null) archerAimLine.SetActive(archerAiming);
     }
 
     private bool RunArcherTurn()

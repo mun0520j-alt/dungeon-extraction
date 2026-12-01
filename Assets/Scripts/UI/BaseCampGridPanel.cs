@@ -184,6 +184,7 @@ public sealed class BaseCampGridPanel : MonoBehaviour
             new Vector2(0.06f, 0.20f), new Vector2(0.94f, 0.30f));
         CreateButton(root.transform, "ToStash", "Stash로 이동", new Vector2(0.08f, 0.10f), MoveToStash);
         CreateButton(root.transform, "Equip", "장착", new Vector2(0.53f, 0.10f), Equip);
+        ConfigureLoadoutFlow(root.transform);
         CreateButton(stashPanel.transform, "SortRarity", "정렬: 등급 높은순", new Vector2(0.02f, 0.86f),
             () => LootRuntimeState.SortStashByRarity(), 0.23f);
         CreateButton(stashPanel.transform, "SortType", "정렬: 종류별", new Vector2(0.26f, 0.86f),
@@ -211,6 +212,67 @@ public sealed class BaseCampGridPanel : MonoBehaviour
         BaseCampLayout.ApplyTo(stashRoot, layout.Stash);
     }
 
+    private void ConfigureLoadoutFlow(Transform root)
+    {
+        var viewport = new GameObject("LoadoutViewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
+        viewport.transform.SetParent(root, false);
+        RectTransform viewportRect = viewport.GetComponent<RectTransform>();
+        viewportRect.anchorMin = Vector2.zero;
+        viewportRect.anchorMax = Vector2.one;
+        viewportRect.offsetMin = new Vector2(8f, 8f);
+        viewportRect.offsetMax = new Vector2(-8f, -8f);
+        viewport.GetComponent<Image>().color = Color.clear;
+
+        var content = new GameObject("LoadoutFlow", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+        content.transform.SetParent(viewport.transform, false);
+        RectTransform contentRect = content.GetComponent<RectTransform>();
+        contentRect.anchorMin = new Vector2(0f, 1f);
+        contentRect.anchorMax = new Vector2(1f, 1f);
+        contentRect.pivot = new Vector2(0f, 1f);
+        contentRect.anchoredPosition = Vector2.zero;
+        contentRect.sizeDelta = Vector2.zero;
+        VerticalLayoutGroup layout = content.GetComponent<VerticalLayoutGroup>();
+        layout.padding = new RectOffset(8, 8, 8, 8);
+        layout.spacing = 8f;
+        layout.childAlignment = TextAnchor.UpperCenter;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+        ContentSizeFitter fitter = content.GetComponent<ContentSizeFitter>();
+        fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        string[] order = { "EquipTitle", "Slot_Weapon", "Slot_Shield", "Slot_Armor", "Slot_Bag", "Title", "Grid",
+            "ProtectedPocketTitle", "ProtectedPocketGrid", "Notice", "ToStash", "Equip" };
+        foreach (string name in order)
+        {
+            Transform child = root.Find(name);
+            if (child == null) continue;
+            child.SetParent(content.transform, false);
+            LayoutElement element = child.GetComponent<LayoutElement>() ?? child.gameObject.AddComponent<LayoutElement>();
+            element.preferredHeight = name.StartsWith("Slot_") ? 44f
+                : name == "Grid" ? LootRuntimeState.RunBagGrid.Height * LootGridView.MinimumCellSize
+                : name == "ProtectedPocketGrid" ? LootRuntimeState.ProtectedPocket.Height * LootGridView.MinimumCellSize
+                : name == "Notice" ? 36f : name == "ToStash" || name == "Equip" ? 40f : 28f;
+        }
+        ScrollRect scroll = viewport.GetComponent<ScrollRect>();
+        scroll.viewport = viewportRect;
+        scroll.content = contentRect;
+        scroll.horizontal = false;
+        scroll.vertical = true;
+        scroll.scrollSensitivity = GridScrollSensitivity;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+    }
+
+    private void RefreshLoadoutFlowSizes()
+    {
+        LayoutElement bag = gridView != null ? gridView.GetComponent<LayoutElement>() : null;
+        if (bag != null) bag.preferredHeight = LootRuntimeState.RunBagGrid.Height * LootGridView.MinimumCellSize;
+        LayoutElement pocket = protectedPocketGridView != null ? protectedPocketGridView.GetComponent<LayoutElement>() : null;
+        if (pocket != null) pocket.preferredHeight = LootRuntimeState.ProtectedPocket.Height * LootGridView.MinimumCellSize;
+    }
+
     private void RefreshFilterLabels()
     {
         if (typeFilterLabel != null) typeFilterLabel.text = $"부위: {BaseCampManagementPanel.CurrentTypeFilterLabel}";
@@ -229,6 +291,7 @@ public sealed class BaseCampGridPanel : MonoBehaviour
         protectedPocketGridView.Bind(LootRuntimeState.ProtectedPocket, LootRuntimeState.MoveProtectedPocketItem);
         protectedPocketGridView.SetItemDoubleClickHandler(item => LootRuntimeState.TryMoveProtectedPocketItemToRunBag(item));
         protectedPocketTitle.text = $"보호 주머니 {LootRuntimeState.ProtectedPocket.Width}×{LootRuntimeState.ProtectedPocket.Height}";
+        RefreshLoadoutFlowSizes();
         LootGridModel stashGrid = LootRuntimeState.StashGrid;
         stashGridView.Bind(stashGrid, LootRuntimeState.MoveStashItem);
         stashGridView.SetDimPredicate(BaseCampManagementPanel.ShouldDimStashItem);

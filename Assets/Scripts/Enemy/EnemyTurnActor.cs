@@ -223,7 +223,7 @@ public partial class EnemyTurnActor : MonoBehaviour, ITurnActor
         spriteRenderer.enabled = visible;
         SetArcherVisible(visible);
         spriteRenderer.GetComponent<EliteSpriteOutline>()?.SetVisible(visible);
-        if (healthBar != null) healthBar.enabled = visible;
+        healthBar?.SetVisible(visible);
         if (alertIndicatorObject != null && !visible) alertIndicatorObject.SetActive(false);
     }
 
