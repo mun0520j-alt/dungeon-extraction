@@ -29,11 +29,23 @@ public static partial class LootRuntimeState
 
     public static bool TryMoveRunItemToProtectedPocket(string instanceId)
     {
-        LootItemInstance item = runBag.Find(value => value?.InstanceId == instanceId);
-        if (item == null) return Fail("출격 가방의 아이템만 보호 주머니로 옮길 수 있습니다.");
+        LootItemInstance item = FindCarriedByInstanceId(instanceId);
+        if (item == null) return Fail("출격 가방 또는 하위 가방의 아이템만 보호 주머니로 옮길 수 있습니다.");
         if (!IsProtectedPocketAllowed(item)) return Fail("보호 주머니에 넣을 수 없는 아이템입니다.");
         if (!protectedPocket.TryAutoPlace(item, out _)) return Fail("보호 주머니 공간이 부족합니다.");
-        RemoveFromRunBag(item);
+        DetachFromRunTree(item, FindRunParentBag(item.InstanceId));
+        LastFailureReason = null;
+        Changed?.Invoke();
+        return true;
+    }
+
+    public static bool TryMoveRunItemToProtectedPocketAt(LootItemInstance item, int x, int y, bool rotated)
+    {
+        if (item == null || GetRunBagDepth(item.InstanceId) <= 0) return Fail("출격 가방 또는 하위 가방의 아이템만 보호 주머니로 옮길 수 있습니다.");
+        if (!IsProtectedPocketAllowed(item)) return Fail("보호 주머니에 넣을 수 없는 아이템입니다.");
+        if (!protectedPocket.CanPlace(item, x, y, rotated)) return Fail("보호 주머니의 해당 위치에 놓을 수 없습니다.");
+        DetachFromRunTree(item, FindRunParentBag(item.InstanceId));
+        protectedPocket.TryPlace(item, x, y, rotated);
         LastFailureReason = null;
         Changed?.Invoke();
         return true;
@@ -42,12 +54,96 @@ public static partial class LootRuntimeState
     public static bool TryMoveProtectedPocketItemToRunBag(LootItemInstance item)
     {
         if (item == null || protectedPocket.Find(item.InstanceId) == null) return Fail("보호 주머니 아이템을 찾을 수 없습니다.");
+        // 결정 22: 보호 주머니는 무게 개수에서 빠지므로, 주머니 → 출격 가방 트리로 옮길 때만 14개 상한을 검사한다.
+        if (ExpeditionSession.IsActive && RunNestedCountAfterTakingToRunBag(item) + 1 > M11PouchConfig.CarryLimit)
+            return Fail(RunNestedLimitReason);
         if (!runBagGrid.TryAutoPlace(item, out _)) return Fail("출격 가방 공간이 부족합니다.");
         protectedPocket.Remove(item.InstanceId, out _);
         runBag.Add(item);
         LastFailureReason = null;
         Changed?.Invoke();
         return true;
+    }
+
+    public static bool TryMoveProtectedPocketItemToRunBagAt(LootItemInstance item, int x, int y, bool rotated)
+    {
+        if (item == null || protectedPocket.Find(item.InstanceId) == null) return Fail("보호 주머니 아이템을 찾을 수 없습니다.");
+        // 결정 22: 보호 주머니는 무게 개수에서 빠지므로, 주머니 → 출격 가방 트리로 옮길 때만 14개 상한을 검사한다.
+        if (ExpeditionSession.IsActive && RunNestedCountAfterTakingToRunBag(item) + 1 > M11PouchConfig.CarryLimit)
+            return Fail(RunNestedLimitReason);
+        if (!runBagGrid.CanPlace(item, x, y, rotated)) return Fail("출격 가방의 해당 위치에 놓을 수 없습니다.");
+        protectedPocket.Remove(item.InstanceId, out _);
+        runBagGrid.TryPlace(item, x, y, rotated);
+        runBag.Add(item);
+        LastFailureReason = null;
+        Changed?.Invoke();
+        return true;
+    }
+
+    public static bool TryMoveProtectedPocketItemIntoRunBagAt(LootItemInstance item, LootItemInstance bag, int x, int y, bool rotated)
+    {
+        if (item == null || protectedPocket.Find(item.InstanceId) == null) return Fail("보호 주머니 아이템을 찾을 수 없습니다.");
+        // 결정 22: 보호 주머니는 무게 개수에서 빠지므로, 주머니 → 출격 가방 트리로 옮길 때만 14개 상한을 검사한다.
+        if (ExpeditionSession.IsActive && RunNestedCountAfterTakingToRunBag(item) + 1 > M11PouchConfig.CarryLimit)
+            return Fail(RunNestedLimitReason);
+        if (!CanAddToRunNestedBag(bag, item, out string reason)) return Fail(reason);
+        if (!bag.BagGrid.CanPlace(item, x, y, rotated)) return Fail("가방의 해당 위치에 놓을 수 없습니다.");
+        protectedPocket.Remove(item.InstanceId, out _);
+        bag.BagGrid.TryPlace(item, x, y, rotated);
+        LastFailureReason = null;
+        Changed?.Invoke();
+        return true;
+    }
+
+    public static bool TryMoveStoredItemToProtectedPocketAt(LootItemInstance item, int x, int y, bool rotated)
+    {
+        if (item == null || FindStoredItemRecursive(item.InstanceId) == null) return Fail("Stash 아이템을 찾을 수 없습니다.");
+        if (!IsProtectedPocketAllowed(item)) return Fail("보호 주머니에 넣을 수 없는 아이템입니다.");
+        if (!protectedPocket.CanPlace(item, x, y, rotated)) return Fail("보호 주머니의 해당 위치에 놓을 수 없습니다.");
+        LootItemInstance parent = FindParentBag(item.InstanceId);
+        if (parent != null) parent.BagGrid.Remove(item.InstanceId, out _);
+        else
+        {
+            stashGrid.Remove(item.InstanceId, out _);
+            stash.Remove(item);
+        }
+        protectedPocket.TryPlace(item, x, y, rotated);
+        LastFailureReason = null;
+        Changed?.Invoke();
+        return true;
+    }
+
+    public static bool TryMoveProtectedPocketItemToStashAt(LootItemInstance item, int x, int y, bool rotated)
+    {
+        EnsureStashGrid();
+        if (item == null || protectedPocket.Find(item.InstanceId) == null) return Fail("보호 주머니 아이템을 찾을 수 없습니다.");
+        if (!stashGrid.CanPlace(item, x, y, rotated)) return Fail("Stash의 해당 위치에 놓을 수 없습니다.");
+        protectedPocket.Remove(item.InstanceId, out _);
+        stashGrid.TryPlace(item, x, y, rotated);
+        stash.Add(item);
+        LastFailureReason = null;
+        Changed?.Invoke();
+        return true;
+    }
+
+    public static bool TryMoveProtectedPocketItemToStoredBagAt(LootItemInstance item, LootItemInstance bag, int x, int y, bool rotated)
+    {
+        if (item == null || protectedPocket.Find(item.InstanceId) == null) return Fail("보호 주머니 아이템을 찾을 수 없습니다.");
+        if (!CanInsertIntoBag(item, bag, out string reason)) return Fail(reason);
+        if (!bag.BagGrid.CanPlace(item, x, y, rotated)) return Fail("가방의 해당 위치에 놓을 수 없습니다.");
+        protectedPocket.Remove(item.InstanceId, out _);
+        bag.BagGrid.TryPlace(item, x, y, rotated);
+        LastFailureReason = null;
+        Changed?.Invoke();
+        return true;
+    }
+
+    private static LootItemInstance FindCarriedByInstanceId(string instanceId)
+    {
+        foreach (LootItemInstance root in runBag)
+            foreach (LootItemInstance item in EnumerateRecursive(root, new HashSet<string>(StringComparer.Ordinal)))
+                if (item?.InstanceId == instanceId) return item;
+        return null;
     }
 
     public static bool MoveProtectedPocketItem(string instanceId, int x, int y, bool rotated)

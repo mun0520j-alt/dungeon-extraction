@@ -84,6 +84,48 @@ public sealed class LootingPanel : MonoBehaviour
     public static bool PutRunItemAt(LootItemInstance item, int x, int y, bool rotated)
         => instance != null && instance.PutItemAt(item, x, y, rotated);
 
+    public static bool TakeToProtectedPocketAt(LootItemInstance item, int x, int y, bool rotated)
+    {
+        if (instance == null || item == null || instance.container == null || instance.player == null) return false;
+        bool spent = instance.player.TryPerformTimedAction(TickCost.PickUp, "LootTakeToProtectedPocket", () =>
+        {
+            if (!LootRuntimeState.IsProtectedPocketAllowed(item)) return false;
+            if (!LootRuntimeState.ProtectedPocket.CanPlace(item, x, y, rotated)) return false;
+            if (!instance.container.TryRemove(item.InstanceId, out _)) return false;
+            if (!LootRuntimeState.ProtectedPocket.TryPlace(item, x, y, rotated))
+            {
+                instance.container.TryAdd(item);
+                return false;
+            }
+            LootRuntimeState.NotifyChanged();
+            instance.container.HandleContentsChanged();
+            M3MeasurementAutomation.RecordItemAcquired();
+            return true;
+        });
+        if (spent) instance.RefreshBoth();
+        else instance.SetNotice(LootRuntimeState.IsProtectedPocketAllowed(item)
+            ? "보호 주머니의 해당 위치에 놓을 수 없습니다." : "보호 주머니에 넣을 수 없는 아이템입니다.");
+        return spent;
+    }
+
+    public static bool PutProtectedPocketItemAt(LootItemInstance item, int x, int y, bool rotated)
+    {
+        if (instance == null || item == null || instance.container == null || instance.player == null) return false;
+        bool spent = instance.player.TryPerformTimedAction(TickCost.Drop, "ProtectedPocketPutToLoot", () =>
+        {
+            if (!instance.container.Grid.CanPlace(item, x, y, rotated)) return false;
+            if (!LootRuntimeState.ProtectedPocket.Remove(item.InstanceId, out _)) return false;
+            instance.container.Grid.TryPlace(item, x, y, rotated);
+            LootRuntimeState.NotifyChanged();
+            instance.container.HandleContentsChanged();
+            M3MeasurementAutomation.RecordItemDroppedToContainer();
+            return true;
+        });
+        if (spent) instance.RefreshBoth();
+        else instance.SetNotice("루팅 격자의 해당 위치에 놓을 수 없습니다.");
+        return spent;
+    }
+
     public static void PutRunItem(LootItemInstance item)
     {
         if (instance != null) instance.PutItem(item);

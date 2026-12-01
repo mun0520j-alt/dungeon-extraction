@@ -253,9 +253,13 @@ public sealed class BaseCampGridPanel : MonoBehaviour
             (item, x, y, rotated) => LootRuntimeState.MoveRunBagItemToStashAt(item.InstanceId, x, y, rotated));
         // 영지에서도 보호 주머니가 보이고, 출격 가방과 직접 드래그할 수 있다.
         gridView.AddExternalDropTarget(protectedPocketGridView,
-            (item, x, y, rotated) => LootRuntimeState.TryMoveRunItemToProtectedPocket(item.InstanceId));
+            (item, x, y, rotated) => LootRuntimeState.TryMoveRunItemToProtectedPocketAt(item, x, y, rotated));
         protectedPocketGridView.AddExternalDropTarget(gridView,
-            (item, x, y, rotated) => LootRuntimeState.TryMoveProtectedPocketItemToRunBag(item));
+            (item, x, y, rotated) => LootRuntimeState.TryMoveProtectedPocketItemToRunBagAt(item, x, y, rotated));
+        stashGridView.AddExternalDropTarget(protectedPocketGridView,
+            (item, x, y, rotated) => LootRuntimeState.TryMoveStoredItemToProtectedPocketAt(item, x, y, rotated));
+        protectedPocketGridView.AddExternalDropTarget(stashGridView,
+            (item, x, y, rotated) => LootRuntimeState.TryMoveProtectedPocketItemToStashAt(item, x, y, rotated));
         if (BaseCampManagementPanel.IsSellMode)
         {
             stashGridView.AddExternalDropTarget(saleGridView,
@@ -295,6 +299,10 @@ public sealed class BaseCampGridPanel : MonoBehaviour
             gridView.AddExternalDropTarget(window.Grid,
                 (item, x, y, rotated) => LootRuntimeState.MoveRunBagItemIntoBagAt(
                     item.InstanceId, bag.InstanceId, x, y, rotated));
+            window.Grid.AddExternalDropTarget(protectedPocketGridView,
+                (item, x, y, rotated) => LootRuntimeState.TryMoveStoredItemToProtectedPocketAt(item, x, y, rotated));
+            protectedPocketGridView.AddExternalDropTarget(window.Grid,
+                (item, x, y, rotated) => LootRuntimeState.TryMoveProtectedPocketItemToStoredBagAt(item, bag, x, y, rotated));
         }
         for (int i = 0; i < bagWindows.Count; i++)
         for (int j = 0; j < bagWindows.Count; j++)

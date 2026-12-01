@@ -416,9 +416,21 @@ public class InventoryPanel : MonoBehaviour
         else bagGridView.Refresh();
         if (protectedPocketGridView != null)
         {
+            RectTransform pocketRect = protectedPocketGridView.GetComponent<RectTransform>();
+            Vector2 pocketSize = new Vector2(LootRuntimeState.ProtectedPocket.Width * LootGridView.MinimumCellSize,
+                LootRuntimeState.ProtectedPocket.Height * LootGridView.MinimumCellSize);
+            bool pocketChanged = pocketRect != null && pocketRect.sizeDelta != pocketSize;
             protectedPocketGridView.Bind(LootRuntimeState.ProtectedPocket, LootRuntimeState.MoveProtectedPocketItem);
             protectedPocketGridView.SetItemDoubleClickHandler(item => LootRuntimeState.TryMoveProtectedPocketItemToRunBag(item));
+            LayoutElement pocketElement = protectedPocketGridView.GetComponent<LayoutElement>();
+            if (pocketElement != null)
+            {
+                pocketElement.preferredWidth = pocketSize.x;
+                pocketElement.preferredHeight = pocketSize.y;
+            }
+            if (pocketChanged) ReflowPanelForBagGrid();
         }
+        DungeonBagWindows.RebuildLinks();
         if (selectedBagItem != null && LootRuntimeState.RunBagGrid.Find(selectedBagItem.InstanceId) == null) HideItemActions();
         RefreshEquipmentSlots();
     }
@@ -484,6 +496,7 @@ public class InventoryPanel : MonoBehaviour
 
     // 결정 43·44: 드래그 연결은 DungeonBagWindows.RebuildLinks 한 곳에서 만든다.
     public static LootGridView RunBagGridView => activeInstance != null ? activeInstance.bagGridView : null;
+    public static LootGridView ProtectedPocketGridView => activeInstance != null ? activeInstance.protectedPocketGridView : null;
 
     public static void ShowBagNotice(string message) => activeInstance?.SetBagNotice(message);
 
@@ -557,7 +570,7 @@ public class InventoryPanel : MonoBehaviour
         contentGo.transform.SetParent(panelRect, false);
         var contentRect = contentGo.AddComponent<RectTransform>();
 
-        var contentLayout = contentGo.AddComponent<VerticalLayoutGroup>();
+        var contentLayout = contentGo.AddComponent<HorizontalLayoutGroup>();
         contentLayout.spacing = 14f;
         contentLayout.childAlignment = TextAnchor.UpperLeft;
         contentLayout.childForceExpandWidth = false;
@@ -808,7 +821,7 @@ public class InventoryPanel : MonoBehaviour
         layout.padding = new RectOffset(6, 6, 4, 4);
         layout.childForceExpandWidth = false;
         layout.childForceExpandHeight = true;
-        actionRoot.GetComponent<Image>().color = new Color(0.06f, 0.07f, 0.09f, 0.96f);
+        actionRoot.GetComponent<Image>().color = Color.clear;
         var element = actionRoot.AddComponent<LayoutElement>();
         element.preferredHeight = 42f;
         element.preferredWidth = 280f;
@@ -835,11 +848,15 @@ public class InventoryPanel : MonoBehaviour
 
         ConfigureActionRootLayout();
         actionEquipButton = EnsureActionButton("Equip", "장착", UseOrEquipSelectedItem);
+        Button protectButton = EnsureActionButton("Protect", "보호", MoveSelectedToProtectedPocket);
         Button dropButton = EnsureActionButton("Drop", "버리기",
             () => { if (selectedBagItem != null) DropBagItem(selectedBagItem.InstanceId); });
         if (actionLabel != null) actionLabel.transform.SetSiblingIndex(0);
         if (actionEquipButton != null) actionEquipButton.transform.SetSiblingIndex(1);
-        if (dropButton != null) dropButton.transform.SetSiblingIndex(2);
+        if (protectButton != null) protectButton.transform.SetSiblingIndex(2);
+        if (dropButton != null) dropButton.transform.SetSiblingIndex(3);
+        Image background = actionRoot.GetComponent<Image>();
+        if (background != null) background.color = Color.clear;
         actionRoot.transform.SetAsLastSibling();
     }
 
@@ -911,19 +928,20 @@ public class InventoryPanel : MonoBehaviour
         button.onClick.AddListener(action);
         Text text = existing.Find("Label")?.GetComponent<Text>();
         if (text != null) text.text = label;
-        PositionActionButton(existing.GetComponent<RectTransform>(), name == "Equip");
+        PositionActionButton(existing.GetComponent<RectTransform>(), name == "Equip" ? 0 : name == "Protect" ? 1 : 2);
         existing.gameObject.SetActive(true);
         return button;
     }
 
-    private static void PositionActionButton(RectTransform rect, bool leftHalf)
+    private static void PositionActionButton(RectTransform rect, int column)
     {
         if (rect == null) return;
-        rect.anchorMin = new Vector2(leftHalf ? 0f : 0.5f, 0f);
-        rect.anchorMax = new Vector2(leftHalf ? 0.5f : 1f, 1f);
+        int safeColumn = Mathf.Clamp(column, 0, 2);
+        rect.anchorMin = new Vector2(safeColumn / 3f, 0f);
+        rect.anchorMax = new Vector2((safeColumn + 1) / 3f, 1f);
         rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.offsetMin = new Vector2(leftHalf ? 0f : 3f, 0f);
-        rect.offsetMax = new Vector2(leftHalf ? -3f : 0f, 0f);
+        rect.offsetMin = new Vector2(safeColumn == 0 ? 0f : 3f, 0f);
+        rect.offsetMax = new Vector2(safeColumn == 2 ? 0f : -3f, 0f);
 
         LayoutElement element = rect.GetComponent<LayoutElement>();
         if (element != null) element.ignoreLayout = true;
