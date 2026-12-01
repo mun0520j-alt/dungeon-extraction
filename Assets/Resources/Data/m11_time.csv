@@ -19,6 +19,7 @@ pocket_start_height,2,기본 보호 주머니 높이
 pocket_six_quest_count,10,6칸 해금 퀘스트 노출
 pocket_nine_quest_count,30,9칸 해금 퀘스트 노출
 starting_small_potions,2,원정 한정 출격 포션
+max_active_per_merchant,1,상인별 동시 진행 퀘스트 상한
 twilight_start_ticks,1440,황혼 시작
 twilight_world_tint,18284D,황혼·심야 맵 색조
 twilight_max_strength_pct,10,황혼 최대 색조 강도

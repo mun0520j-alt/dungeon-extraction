@@ -321,8 +321,17 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
         GUILayout.EndHorizontal();
 #endif
 
-        QuestDefinition active = QuestRuntimeState.ActiveQuest;
-        if (active == null)
+        GUILayout.Space(8);
+        GUILayout.Label($"전체 진행 중 ({QuestRuntimeState.ActiveQuests.Count}/5)");
+        foreach (QuestRuntimeState.ActiveQuestState summary in QuestRuntimeState.ActiveQuests.Take(5))
+        {
+            QuestDefinition definition = QuestDefinitionDatabase.Find(summary.QuestId);
+            if (definition != null) GUILayout.Label($"• {M11MerchantDatabase.Find(definition.MerchantId)?.Name}: {definition.Title}{(summary.ObjectiveReady ? " [완료]" : "")}");
+        }
+
+        QuestRuntimeState.ActiveQuestState merchantActive = QuestRuntimeState.ActiveForMerchant(selectedMerchantId);
+        QuestRuntimeState.ActiveQuestState pouchActive = selectedMerchantId == M11MerchantDatabase.General ? QuestRuntimeState.ActivePouchQuest : null;
+        if (merchantActive == null)
         {
             GUILayout.Label("수락 가능한 퀘스트");
             foreach (QuestDefinition quest in QuestDefinitionDatabase.All
@@ -333,13 +342,20 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
                 if (GUILayout.Button("수락", GUILayout.Width(55))) QuestRuntimeState.TryAccept(quest.Id);
                 GUILayout.EndHorizontal();
             }
-            return;
         }
+        else DrawActiveQuest(merchantActive);
+        if (pouchActive != null && pouchActive != merchantActive) DrawActiveQuest(pouchActive);
+    }
 
+    private void DrawActiveQuest(QuestRuntimeState.ActiveQuestState state)
+    {
+        QuestRuntimeState.FocusQuest(state.QuestId);
+        QuestDefinition active = QuestDefinitionDatabase.Find(state.QuestId);
+        if (active == null) return;
         GUILayout.Space(8);
         GUILayout.Label($"진행 중: {active.Title}");
         GUILayout.Label(active.Description);
-        if (active.Id == "q06a") GUILayout.Label($"연속 진행 {QuestRuntimeState.Progress}/{active.TargetCount}");
+        if (active.Cumulative) GUILayout.Label($"진행 {state.Progress}/{active.TargetCount}");
 
         if (active.Type == QuestObjectiveType.Delivery && !QuestRuntimeState.ObjectiveReady)
         {
@@ -364,9 +380,8 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
             if (!canSubmit) GUILayout.Label(reason);
         }
 
-        if (QuestRuntimeState.ObjectiveReady && GUILayout.Button("보상 수령"))
+        if (state.ObjectiveReady && GUILayout.Button("보상 수령"))
             notice = QuestRuntimeState.TryClaimReward() ? "퀘스트 완료" : "보상 수령 실패";
-
     }
 
     private void DrawUniqueSaleConfirmation()

@@ -29,6 +29,7 @@ public static class M11TimeConfig
     public static int PocketSixQuestCount => Int("pocket_six_quest_count", 10);
     public static int PocketNineQuestCount => Int("pocket_nine_quest_count", 30);
     public static int StartingSmallPotions => Int("starting_small_potions", 2);
+    public static int MaxActiveQuestsPerMerchant => Int("max_active_per_merchant", 1);
     public static Color NightTint => Color("night_tint", "8C9CFF", new Color(0.55f, 0.61f, 1f));
     public static int TwilightStartTicks => Int("twilight_start_ticks", 1440);
     public static Color TwilightWorldTint => Color("twilight_world_tint", "18284D", new Color(0.09f, 0.16f, 0.30f));
