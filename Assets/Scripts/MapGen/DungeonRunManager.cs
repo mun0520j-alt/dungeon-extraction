@@ -587,6 +587,9 @@ public class DungeonRunManager : MonoBehaviour
         actor.ConfigureCombatStats(definition?.HP ?? enemyMaxHP, definition?.Attack ?? enemyAttackPower, definition?.Defense ?? enemyDefensePower);
         actor.ConfigureRuntime(wallTilemap, floorTilemap, definition?.Behavior ?? EnemyBehaviorType.Wander, enemyMoveDuration, enemyHopHeight);
         actor.ConfigureM10Identity(definition);
+        // 초기 층 생성은 아직 Clock이 바인딩되지 않아 0부터 시작한다. 심야·F9처럼 원정 도중
+        // 생성되는 Enemy는 현재 전역 Tick에서 등록해 과거 0→현재까지 행동을 따라잡지 않게 한다.
+        actor.ConfigureInitialScheduleTime(dungeonClock != null ? dungeonClock.ElapsedTicks : 0f);
         enemy.SetActive(true);
         return enemy;
     }

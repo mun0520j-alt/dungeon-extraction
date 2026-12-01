@@ -1346,3 +1346,18 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 | 실제 | 경험치 패널이 Tick 시계의 남은 시간과 겹치며 누적 XP/누적 기준값만 보여 현재 레벨 진행도를 바로 알기 어려움 |
 | 수정 | 패널을 시계 아래로 이동하고 현재 레벨 구간 XP, 필요 XP, 남은 XP와 파란 진행도 바로 표시 |
 | 관련 TC | TC-M10-59 |
+
+## BUG-054 — 심야 진입 시 신규 Enemy가 과거 Tick을 무한 추격
+
+| 항목 | 내용 |
+|---|---|
+| 상태 | Fixed — Play 검증 대기 |
+| Jira | 미등록 |
+| 우선순위 | Critical / P0 |
+| 발견 단계 | M11 심야 경계 Play (사용자, 2026-12-01) |
+| 재현 | F9로 누적 1799Tick 설정 후 1Tick 행동해 심야에 진입한다 |
+| 실제 | 전역 시각 `[1800]`에 고정된 채 심야몹 2마리의 `actorTime`이 1부터 계속 증가하며 Unity가 멈춘다 |
+| 기대 | 심야몹은 1800Tick에서 스케줄에 합류하고 정상 순서로 한 번씩 행동한 뒤 Player 입력이 돌아온다 |
+| 원인 | 원정 도중 생성된 Enemy도 `RegisterActor`가 `NextActionTime=0`으로 등록해 현재 전역 시각까지 과거 행동을 동기 반복했다 |
+| 수정 | 액터 등록 API에 초기 절대 시각을 추가하고, 런타임 Enemy 생성 시 현재 `DungeonClock.ElapsedTicks`를 전달한다. 초기 층 생성은 기존처럼 0을 사용한다 |
+| 관련 TC | TC-M11-49 |

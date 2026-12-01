@@ -80,6 +80,9 @@ public partial class EnemyTurnActor : MonoBehaviour, ITurnActor
     private int bossLootSeed;
     private bool isElite;
     private bool isNightEnemy;
+    // 원정 도중 생성되는 Enemy는 이미 진행된 전역 시간에서 시작해야 한다. 초기 층 생성은 0,
+    // 심야·QA 런타임 생성은 DungeonClock의 현재 Tick을 ConfigureInitialScheduleTime으로 받는다.
+    private float initialScheduleTime;
     private float eliteScrollDropChance;
     [SerializeField, Min(1)] private int bossAoeFinalDamage = 35;
     private GameObject bossTelegraph;
@@ -172,6 +175,11 @@ public partial class EnemyTurnActor : MonoBehaviour, ITurnActor
         attackPower = Mathf.Max(1, attack);
         defensePower = Mathf.Max(0, defense);
         healthBar?.SetFill(1f);
+    }
+
+    public void ConfigureInitialScheduleTime(float absoluteTime)
+    {
+        initialScheduleTime = Mathf.Max(0f, absoluteTime);
     }
 
     public void ConfigureBoss(int lootSeed)
@@ -280,7 +288,7 @@ public partial class EnemyTurnActor : MonoBehaviour, ITurnActor
             var host = new GameObject("TickManager(AutoCreated)");
             tickManager = host.AddComponent<TickManager>();
         }
-        tickManager.RegisterActor(this);
+        tickManager.RegisterActor(this, initialScheduleTime);
     }
 
     private void OnDisable()
