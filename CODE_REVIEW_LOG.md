@@ -345,3 +345,9 @@
 - 상인별 상한은 `m11_time.csv`의 `max_active_per_merchant`에서 읽는다.
 - 납품 선택은 퀘스트별 목록으로 분리했고, 원정 결과는 활성 퀘스트 전체에 독립 적용한다.
 - v9 단일 필드는 읽기 호환용으로 유지하며 목록이 없을 때만 변환한다.
+
+## 2026-12-01 — M11 지도
+- 기존 미니맵 카메라·RenderTexture를 제거해 몬스터와 비공개 맵 정보가 새지 않게 했다.
+- 탐험 상태 변경은 `DiscoverRoom`과 `RoomDiscovered` 이벤트 한 곳으로 모았다.
+- 전체 지도 모달은 `PauseMenuController.BlocksWorldInput`에 연결하며 새 Canvas·Singleton·세이브 필드를 추가하지 않았다.
+- 미탐험 방과 연결선은 모두 숨기는 방식을 사용한다.

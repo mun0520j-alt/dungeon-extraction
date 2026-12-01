@@ -84,6 +84,7 @@ public sealed partial class ExpeditionDebugCommands
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("완료 퀘스트 10")) QuestRuntimeState.DebugSetCompletedQuestCount(10);
             if (GUILayout.Button("완료 퀘스트 30")) QuestRuntimeState.DebugSetCompletedQuestCount(30);
+            if (GUILayout.Button("현재 층 지도 공개")) MinimapController.DebugRevealCurrentFloor();
             if (GUILayout.Button("월식 제단 해금")) M11EclipseState.DebugUnlockAltar(false);
             if (GUILayout.Button("월식 제단 ON")) M11EclipseState.DebugUnlockAltar(true);
             GUILayout.EndHorizontal();

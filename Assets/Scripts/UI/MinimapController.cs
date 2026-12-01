@@ -1,190 +1,197 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
-using UnityEngine.UI;
+using UnityEngine.Tilemaps;
 
-// ================================================================================================
-// [Summary] MinimapController
-// 화면 오른쪽 위에 미니맵을 띄운다(2026-09-04 신규, 사용자 요청: "미니맵은 있으면 좋겠는데").
-// 별도로 타일 텍스처를 굽거나 셀 단위로 다시 그리는 로직을 짜는 대신, 실제 맵을 위에서 내려다
-// 보는 두 번째 Camera를 하나 더 만들어서 그 결과를 RenderTexture에 그린 뒤 화면 UI(RawImage)로
-// 보여주는 표준적인 방식을 쓴다 — 실제 맵 비주얼(벽/바닥/이미 밝혀진 Fog of War 상태 포함)이
-// 그대로 축소되어 보인다는 장점이 있고, 맵 데이터 구조(FloorLayout 등)에 전혀 손 댈 필요가 없다.
-//
-// Player를 따라다니며 항상 Player가 화면 중앙에 오도록 매 프레임 위치만 갱신한다. 회전은 고정 —
-// 항상 월드 기준 정북 방향(캐릭터가 도는 대로 미니맵이 같이 도는 방식은 채택 안 함, 로그라이크
-// 미니맵의 흔한 관례를 따름).
-//
-// 카메라 좌표계는 CameraFollow.cs와 동일한 관례를 따른다 — 2D 스프라이트는 Z=0, 카메라는 그보다
-// -Z 방향으로 떨어진 곳에서 기본 회전(항등 회전)으로 바라본다.
-//
-// [2026-09-04 하이라키 배치 지원] Unity MCP 에디터 연결이 아직 안 잡혀서, 에디터 메뉴 스크립트
-// (BuildHudInScene.cs)로 Edit 모드에서 직접 만들어 씬에 저장해두는 방식으로 대신한다.
-// [ExecuteAlways]를 붙여서 Edit 모드에서도 Awake가 돌게 하고, Build()는 "이미 씬에 만들어져
-// 있으면 새로 만들지 않고 기존 카메라/프레임에서 참조만 다시 찾아 연결"하도록 멱등하게 짰다
-// (BindExisting). RenderTexture는 GPU 전용 런타임 리소스라 씬 저장/재로드 과정에서 유실될 수
-// 있어서, 카메라에 연결된 텍스처가 없으면 새로 만들어서 다시 꽂아준다. LateUpdate의 플레이어
-// 추적 로직은 Application.isPlaying으로 막아서 에디터에서는 실행되지 않는다.
-// ================================================================================================
-[ExecuteAlways]
-public class MinimapController : MonoBehaviour
+// 방문 방 기반 구조도와 M 전체 지도를 그린다. 별도 카메라·RenderTexture는 사용하지 않는다.
+public sealed class MinimapController : MonoBehaviour
 {
-    [SerializeField] private Vector2 displaySize = new Vector2(220f, 220f);
-    [SerializeField] private Vector2 anchoredPosition = new Vector2(-24f, -24f);
-    [Tooltip("미니맵 카메라의 orthographic size — 작을수록 확대(가까이), 클수록 축소(넓게 보임).")]
-    [SerializeField] private float orthographicSize = 8f;
-    [Tooltip("Player 기준 카메라가 -Z 방향으로 떨어진 거리 — CameraFollow의 cameraZ(-10) 관례와 동일한 목적(Near Clip 회피).")]
-    [SerializeField] private float cameraDistance = 10f;
+    private sealed class RoomInfo
+    {
+        public int Id, MinX = int.MaxValue, MinY = int.MaxValue, MaxX = int.MinValue, MaxY = int.MinValue;
+        public Vector2 Center => new Vector2((MinX + MaxX) * .5f, (MinY + MaxY) * .5f);
+    }
 
-    private Camera minimapCamera;
-    private Transform followTarget;
-    private RenderTexture renderTexture;
-    private GameObject minimapFrame;
+    private readonly Dictionary<int, RoomInfo> rooms = new Dictionary<int, RoomInfo>();
+    private readonly HashSet<int> visited = new HashSet<int>();
+    private readonly HashSet<(int, int)> links = new HashSet<(int, int)>();
+    private Tilemap floor, walls;
+    private int currentRoom = -1;
+    private bool fullMapOpen;
+    private Texture2D pixel;
+
+    public static MinimapController Instance { get; private set; }
+    public static bool IsFullMapOpen => Instance != null && Instance.fullMapOpen;
+    public static event Action<int> RoomDiscovered;
 
     private void Awake()
     {
-        Build();
+        Instance = this;
+        DisableLegacyObjects();
+        pixel = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+        pixel.SetPixel(0, 0, Color.white); pixel.Apply();
     }
 
-    // [2026-09-04 신규] 에디터 메뉴(BuildHudInScene)가 "컴포넌트는 이미 붙어있는데(Awake가 다시
-    // 안 불림) 만들어뒀던 하이라키 자식만 지워진" 경우를 복구할 수 있게 Build()를 외부에서
-    // 강제로 다시 부를 수 있게 노출한다. Build() 자체가 멱등하므로(있으면 재연결, 없으면 새로
-    // 생성) 몇 번을 불러도 안전하다.
-    public void RebuildForEditor()
+    private void Start() => RebuildFloor();
+    private void OnDestroy() { if (Instance == this) Instance = null; if (pixel != null) Destroy(pixel); }
+
+    private void Update()
     {
-        Build();
+        PlayerTurnActor player = PlayerTurnActor.Instance;
+        if (player == null) return;
+        if (floor != player.FloorTilemap) RebuildFloor();
+        int room = DungeonRoomRegistry.GetRoomId(floor, player.CurrentCell);
+        if (room >= 0) DiscoverRoom(room);
+        if (Input.GetKeyDown(KeyCode.M) && !PauseMenuController.BlocksForPauseMenu && !PauseMenuController.DebugPanelOpen)
+        {
+            if (fullMapOpen) fullMapOpen = false;
+            else if (!InventoryPanel.IsOpen && !LootingPanel.IsOpen && !GroundLoot.IsSelectionOpen) fullMapOpen = true;
+        }
     }
 
-    // [2026-09-04 버그 수정] 코드 리뷰에서 발견 — 미니맵 카메라 GameObject가 this.transform의
-    // 자식이 아니라 씬 루트에 독립적으로 떠 있었고, RenderTexture도 해제하는 코드가 없었다.
-    // 그래서 MinimapController가 파괴돼도(씬 전환 등) 카메라와 RenderTexture(GPU 메모리)가
-    // 그대로 남아 계속 렌더링을 수행하는 누수가 있었다 — 플레이 세션을 반복할수록 고아 카메라가
-    // 쌓인다. 카메라를 자식으로 부모 지정해서 GameObject 생명주기를 같이 묶고, RenderTexture는
-    // GameObject가 아니라 별도 에셋이라 Release() + Destroy()를 직접 호출해야 한다.
-    private void OnDestroy()
+    public static bool CloseFullMapForEscape()
     {
-        if (renderTexture != null)
-        {
-            if (minimapCamera != null) minimapCamera.targetTexture = null;
-            renderTexture.Release();
-            if (Application.isPlaying)
-            {
-                Destroy(renderTexture);
-            }
-            else
-            {
-                DestroyImmediate(renderTexture);
-            }
-            renderTexture = null;
-        }
+        if (!IsFullMapOpen) return false;
+        Instance.fullMapOpen = false;
+        return true;
     }
 
-    private void LateUpdate()
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    public static void DebugRevealCurrentFloor()
     {
-        if (!Application.isPlaying) return; // 에디터에서는 플레이어 추적 안 함([ExecuteAlways] 대비).
-
-        bool shouldShow = !InventoryPanel.IsOpen && !LootingPanel.IsOpen;
-        if (minimapFrame != null && minimapFrame.activeSelf != shouldShow) minimapFrame.SetActive(shouldShow);
-        if (minimapCamera != null) minimapCamera.enabled = shouldShow;
-
-        if (followTarget == null)
-        {
-            // Player가 아직 씬에 안 만들어졌을 수도 있는 초기화 순서 대비 — 매 프레임 가볍게
-            // 재시도(Instance 참조 확인뿐이라 비용 거의 없음).
-            if (PlayerTurnActor.Instance != null)
-            {
-                followTarget = PlayerTurnActor.Instance.transform;
-            }
-            return;
-        }
-
-        var pos = followTarget.position;
-        minimapCamera.transform.position = new Vector3(pos.x, pos.y, pos.z - cameraDistance);
+        if (Instance == null) return;
+        foreach (int id in Instance.rooms.Keys.ToArray()) Instance.DiscoverRoom(id);
+        M3MeasurementAutomation.MarkDebugRun();
+        Debug.Log($"[QA] 현재 층 방 {Instance.visited.Count}개 전체 공개.");
     }
+#endif
 
-    private void Build()
+    private void DiscoverRoom(int roomId)
     {
-        var hudRootForCheck = ScreenSpaceCanvasProvider.GetOrCreateHudRoot();
-        var existingCamera = transform.Find("MinimapCamera");
-        var existingFrame = hudRootForCheck.Find("MinimapFrame");
-        if (existingCamera != null && existingFrame != null)
-        {
-            BindExisting(existingCamera, existingFrame);
-            return;
-        }
-
-        var cameraGo = new GameObject("MinimapCamera");
-        cameraGo.transform.SetParent(transform, false); // [2026-09-04 버그 수정] 생명주기를 이 컴포넌트에 묶는다.
-        minimapCamera = cameraGo.AddComponent<Camera>();
-        minimapCamera.orthographic = true;
-        minimapCamera.orthographicSize = orthographicSize;
-        minimapCamera.clearFlags = CameraClearFlags.SolidColor;
-        minimapCamera.backgroundColor = Color.black;
-        minimapCamera.depth = -10f; // 메인 카메라보다 먼저 계산되지만 화면에 직접 그려지진 않고 RT로만 나간다.
-
-        // UI 레이어가 있다면 미니맵 카메라가 다시 그리지 않도록 제외한다 — 미니맵 안에 또 다른
-        // 화면 UI가 겹쳐서 찍히는 재귀적인 상황을 막기 위함. 이 프로젝트에 "UI" 레이어가 아직
-        // 없으면 LayerMask.NameToLayer가 -1을 반환해서 아래 비트 연산은 그냥 아무 영향이 없다.
-        int uiLayer = LayerMask.NameToLayer("UI");
-        if (uiLayer >= 0)
-        {
-            minimapCamera.cullingMask &= ~(1 << uiLayer);
-        }
-
-        renderTexture = new RenderTexture(512, 512, 16);
-        minimapCamera.targetTexture = renderTexture;
-
-        var hudRoot = hudRootForCheck;
-
-        var frameGo = new GameObject("MinimapFrame");
-        minimapFrame = frameGo;
-        frameGo.transform.SetParent(hudRoot, false);
-        var frameRect = frameGo.AddComponent<RectTransform>();
-        frameRect.anchorMin = new Vector2(1f, 1f);
-        frameRect.anchorMax = new Vector2(1f, 1f);
-        frameRect.pivot = new Vector2(1f, 1f);
-        frameRect.anchoredPosition = anchoredPosition;
-        frameRect.sizeDelta = displaySize;
-
-        // 테두리 역할의 배경 — RawImage보다 살짝 크게 깔아서 액자처럼 보이게 한다.
-        var borderImage = frameGo.AddComponent<Image>();
-        borderImage.sprite = ProceduralSprite.GetWhiteSpriteCenterPivot();
-        borderImage.color = new Color(1f, 1f, 1f, 0.6f);
-
-        var rawGo = new GameObject("MinimapView");
-        rawGo.transform.SetParent(frameGo.transform, false);
-        var rawRect = rawGo.AddComponent<RectTransform>();
-        rawRect.anchorMin = Vector2.zero;
-        rawRect.anchorMax = Vector2.one;
-        rawRect.offsetMin = new Vector2(3f, 3f); // 테두리 두께만큼 안쪽으로.
-        rawRect.offsetMax = new Vector2(-3f, -3f);
-
-        var rawImage = rawGo.AddComponent<RawImage>();
-        rawImage.texture = renderTexture;
+        currentRoom = roomId;
+        if (visited.Add(roomId)) RoomDiscovered?.Invoke(roomId);
     }
 
-    // [2026-09-04 신규] 이미 씬에 만들어져 있는 미니맵 카메라/프레임에서 참조만 다시 찾아
-    // 연결한다(Build() 상단의 멱등성 체크 참고). RenderTexture는 GPU 전용 런타임 리소스라 씬을
-    // 저장했다가 다시 열면 유실될 수 있어서, 카메라에 연결된 텍스처가 없으면 새로 만들어서
-    // 카메라와 RawImage 양쪽에 다시 꽂아준다.
-    private void BindExisting(Transform cameraTransform, Transform frameTransform)
+    private void RebuildFloor()
     {
-        minimapFrame = frameTransform.gameObject;
-        minimapCamera = cameraTransform.GetComponent<Camera>();
-        renderTexture = minimapCamera != null ? minimapCamera.targetTexture as RenderTexture : null;
-
-        if (minimapCamera != null && renderTexture == null)
+        PlayerTurnActor player = PlayerTurnActor.Instance;
+        floor = player != null ? player.FloorTilemap : null; walls = player != null ? player.WallsTilemap : null;
+        rooms.Clear(); links.Clear(); visited.Clear(); currentRoom = -1; fullMapOpen = false;
+        if (floor == null) return;
+        foreach (Vector3Int cell in floor.cellBounds.allPositionsWithin)
         {
-            renderTexture = new RenderTexture(512, 512, 16);
-            minimapCamera.targetTexture = renderTexture;
-        }
-
-        var rawImageTransform = frameTransform.Find("MinimapView");
-        var rawImage = rawImageTransform != null ? rawImageTransform.GetComponent<RawImage>() : null;
-        if (rawImage != null) rawImage.texture = renderTexture;
-
-        if (minimapCamera == null || rawImage == null)
-        {
-            Debug.LogWarning("[MinimapController] 기존 하이라키에서 일부 참조를 못 찾았습니다 — " +
-                              "씬의 MinimapCamera/MinimapFrame을 지우고 다시 배치해보세요.");
+            if (!floor.HasTile(cell)) continue;
+            int id = DungeonRoomRegistry.GetRoomId(floor, cell);
+            if (id < 0) continue;
+            if (!rooms.TryGetValue(id, out RoomInfo room)) rooms[id] = room = new RoomInfo { Id = id };
+            room.MinX = Mathf.Min(room.MinX, cell.x); room.MaxX = Mathf.Max(room.MaxX, cell.x);
+            room.MinY = Mathf.Min(room.MinY, cell.y); room.MaxY = Mathf.Max(room.MaxY, cell.y);
+            AddLink(id, DungeonRoomRegistry.GetRoomId(floor, cell + Vector3Int.right));
+            AddLink(id, DungeonRoomRegistry.GetRoomId(floor, cell + Vector3Int.up));
         }
     }
+
+    private void AddLink(int a, int b)
+    {
+        if (a < 0 || b < 0 || a == b) return;
+        links.Add(a < b ? (a, b) : (b, a));
+    }
+
+    private void OnGUI()
+    {
+        if (floor == null || pixel == null) return;
+        if (fullMapOpen) DrawFullMap();
+        else if (!InventoryPanel.IsOpen && !LootingPanel.IsOpen) DrawMiniMap();
+    }
+
+    private void DrawMiniMap()
+    {
+        Rect frame = new Rect(Screen.width - 244f, 24f, 220f, 220f);
+        GUI.Box(frame, "지도 (M)");
+        DrawRoomDiagram(new Rect(frame.x + 10f, frame.y + 25f, frame.width - 20f, frame.height - 35f));
+    }
+
+    private void DrawRoomDiagram(Rect rect)
+    {
+        if (rooms.Count == 0) return;
+        GetMapBounds(out int minX, out int minY, out int maxX, out int maxY);
+        Func<Vector2, Vector2> map = p => new Vector2(rect.x + (p.x - minX) / Mathf.Max(1, maxX - minX + 1) * rect.width,
+            rect.yMax - (p.y - minY) / Mathf.Max(1, maxY - minY + 1) * rect.height);
+        foreach ((int a, int b) in links)
+            if (visited.Contains(a) && visited.Contains(b)) DrawLine(map(rooms[a].Center), map(rooms[b].Center), new Color(.45f, .5f, .58f), 2f);
+        foreach (RoomInfo room in rooms.Values.Where(r => visited.Contains(r.Id)))
+        {
+            Vector2 center = map(room.Center);
+            Fill(new Rect(center.x - 13f, center.y - 9f, 26f, 18f), room.Id == currentRoom ? new Color(.2f, .85f, .65f) : new Color(.35f, .4f, .48f));
+        }
+        DrawPlayerAndIcons(rect, minX, minY, maxX, maxY, false);
+    }
+
+    private void DrawFullMap()
+    {
+        Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0, 0, 0, .82f));
+        Rect panel = new Rect(Screen.width * .08f, Screen.height * .06f, Screen.width * .84f, Screen.height * .88f);
+        GUI.Box(panel, "현재 층 지도  ·  M / Esc 닫기");
+        Rect content = new Rect(panel.x + 24f, panel.y + 34f, panel.width - 48f, panel.height - 58f);
+        GetMapBounds(out int minX, out int minY, out int maxX, out int maxY);
+        float scale = Mathf.Min(content.width / Mathf.Max(1, maxX - minX + 1), content.height / Mathf.Max(1, maxY - minY + 1));
+        foreach (Vector3Int cell in floor.cellBounds.allPositionsWithin)
+        {
+            int roomId = DungeonRoomRegistry.GetRoomId(floor, cell);
+            if (!visited.Contains(roomId) || !floor.HasTile(cell)) continue;
+            Rect tile = new Rect(content.x + (cell.x - minX) * scale, content.y + (maxY - cell.y) * scale, Mathf.Max(1f, scale), Mathf.Max(1f, scale));
+            Fill(tile, roomId == currentRoom ? new Color(.3f, .46f, .43f) : new Color(.28f, .29f, .32f));
+            if (walls != null && walls.HasTile(cell)) Fill(tile, new Color(.1f, .1f, .12f));
+        }
+        DrawPlayerAndIcons(content, minX, minY, maxX, maxY, true);
+    }
+
+    private void DrawPlayerAndIcons(Rect rect, int minX, int minY, int maxX, int maxY, bool full)
+    {
+        PlayerTurnActor player = PlayerTurnActor.Instance;
+        if (player != null) DrawCellMarker(rect, player.CurrentCell, minX, minY, maxX, maxY, Color.white, full ? 8f : 6f);
+        foreach (Transform target in FindObjectsByType<Transform>(FindObjectsSortMode.None))
+        {
+            if (target == null || target.GetComponent<EnemyTurnActor>() != null) continue;
+            string n = target.name.ToLowerInvariant();
+            Color color;
+            if (n.Contains("chest")) color = new Color(1f, .75f, .15f);
+            else if (n.Contains("stair")) color = Color.cyan;
+            else if (n.Contains("escapeexit")) color = new Color(.1f, 1f, .55f);
+            else if (n.Contains("loot") || n.Contains("pile")) color = new Color(1f, .45f, .1f);
+            else if (n.Contains("altar") || n.Contains("fragment")) color = new Color(.65f, .3f, 1f);
+            else continue;
+            Vector3Int cell = floor.WorldToCell(target.position);
+            if (visited.Contains(DungeonRoomRegistry.GetRoomId(floor, cell))) DrawCellMarker(rect, cell, minX, minY, maxX, maxY, color, full ? 7f : 5f);
+        }
+    }
+
+    private void DrawCellMarker(Rect rect, Vector3Int cell, int minX, int minY, int maxX, int maxY, Color color, float size)
+    {
+        float x = rect.x + (cell.x - minX + .5f) / Mathf.Max(1, maxX - minX + 1) * rect.width;
+        float y = rect.yMax - (cell.y - minY + .5f) / Mathf.Max(1, maxY - minY + 1) * rect.height;
+        Fill(new Rect(x - size * .5f, y - size * .5f, size, size), color);
+    }
+
+    private void GetMapBounds(out int minX, out int minY, out int maxX, out int maxY)
+    {
+        minX = rooms.Count == 0 ? 0 : rooms.Values.Min(r => r.MinX); minY = rooms.Count == 0 ? 0 : rooms.Values.Min(r => r.MinY);
+        maxX = rooms.Count == 0 ? 1 : rooms.Values.Max(r => r.MaxX); maxY = rooms.Count == 0 ? 1 : rooms.Values.Max(r => r.MaxY);
+    }
+
+    private void Fill(Rect rect, Color color) { Color old = GUI.color; GUI.color = color; GUI.DrawTexture(rect, pixel); GUI.color = old; }
+    private void DrawLine(Vector2 a, Vector2 b, Color color, float width)
+    {
+        Matrix4x4 old = GUI.matrix; GUIUtility.RotateAroundPivot(Vector2.SignedAngle(Vector2.right, b - a), a);
+        Fill(new Rect(a.x, a.y - width * .5f, Vector2.Distance(a, b), width), color); GUI.matrix = old;
+    }
+
+    private void DisableLegacyObjects()
+    {
+        Transform legacyCamera = transform.Find("MinimapCamera"); if (legacyCamera != null) Destroy(legacyCamera.gameObject);
+        Transform frame = ScreenSpaceCanvasProvider.GetOrCreateHudRoot().Find("MinimapFrame"); if (frame != null) Destroy(frame.gameObject);
+    }
+
+    public void RebuildForEditor() { }
 }
