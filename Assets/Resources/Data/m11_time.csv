@@ -19,3 +19,18 @@ pocket_start_height,2,기본 보호 주머니 높이
 pocket_six_quest_count,10,6칸 해금 퀘스트 노출
 pocket_nine_quest_count,30,9칸 해금 퀘스트 노출
 starting_small_potions,2,원정 한정 출격 포션
+twilight_start_ticks,1440,황혼 시작
+twilight_world_tint,18284D,황혼·심야 맵 색조
+twilight_max_strength_pct,10,황혼 최대 색조 강도
+night_world_tint_strength_pct,20,심야 맵 색조 강도
+night_fog_darkness_pct,35,심야 시야 밖 추가 어둠
+night_blackout_seconds,0.6,심야 진입 암전
+night_wave_seconds,1.2,심야 진입 파동
+night_wave_radius_tiles,6,심야 파동 최대 반경
+night_message_seconds,1.2,심야 진입 문구 표시
+night_outline_color,38BDF8,심야몹 외곽선
+night_outline_pixels,1,심야몹 외곽선 두께
+night_outline_pulse_seconds,1.2,심야몹 외곽선 맥동 주기
+twilight_label,황혼,황혼 HUD 문구
+night_label,☾ 심야,심야 HUD 문구
+night_entry_message,심야가 시작되었습니다,심야 진입 문구

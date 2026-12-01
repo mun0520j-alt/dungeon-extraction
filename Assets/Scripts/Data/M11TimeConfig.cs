@@ -30,6 +30,21 @@ public static class M11TimeConfig
     public static int PocketNineQuestCount => Int("pocket_nine_quest_count", 30);
     public static int StartingSmallPotions => Int("starting_small_potions", 2);
     public static Color NightTint => Color("night_tint", "8C9CFF", new Color(0.55f, 0.61f, 1f));
+    public static int TwilightStartTicks => Int("twilight_start_ticks", 1440);
+    public static Color TwilightWorldTint => Color("twilight_world_tint", "18284D", new Color(0.09f, 0.16f, 0.30f));
+    public static float TwilightMaxStrength => Float("twilight_max_strength_pct", 10f) / 100f;
+    public static float NightWorldTintStrength => Float("night_world_tint_strength_pct", 20f) / 100f;
+    public static float NightFogDarkness => Float("night_fog_darkness_pct", 35f) / 100f;
+    public static float NightBlackoutSeconds => Float("night_blackout_seconds", 0.6f);
+    public static float NightWaveSeconds => Float("night_wave_seconds", 1.2f);
+    public static float NightWaveRadius => Float("night_wave_radius_tiles", 6f);
+    public static float NightMessageSeconds => Float("night_message_seconds", 1.2f);
+    public static Color NightOutlineColor => Color("night_outline_color", "38BDF8", new Color(0.22f, 0.74f, 0.97f));
+    public static int NightOutlinePixels => Int("night_outline_pixels", 1);
+    public static float NightOutlinePulseSeconds => Float("night_outline_pulse_seconds", 1.2f);
+    public static string TwilightLabel => String("twilight_label", "황혼");
+    public static string NightLabel => String("night_label", "☾ 심야");
+    public static string NightEntryMessage => String("night_entry_message", "심야가 시작되었습니다");
 
     public static int RollNightDropCount(System.Random rng) => rng.Next(100) < NightDropOnePercent ? 1 : 2;
     public static int RollChestItemCount(System.Random rng, bool night)
@@ -44,6 +59,20 @@ public static class M11TimeConfig
         return values.TryGetValue(key, out string raw)
             && int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value)
                 ? value : fallback;
+    }
+
+    private static float Float(string key, float fallback)
+    {
+        EnsureLoaded();
+        return values.TryGetValue(key, out string raw)
+            && float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
+                ? value : fallback;
+    }
+
+    private static string String(string key, string fallback)
+    {
+        EnsureLoaded();
+        return values.TryGetValue(key, out string raw) && !string.IsNullOrWhiteSpace(raw) ? raw.Trim() : fallback;
     }
 
     private static Color Color(string key, string fallbackHex, Color fallback)

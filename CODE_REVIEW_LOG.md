@@ -329,3 +329,9 @@
 - 런타임·Editor 전체 컴파일 오류 0. 기존 obsolete API 경고만 존재한다.
 - 씬·프리팹·`ProjectSettings/PackageManagerSettings.asset` 변경 없음. 상황별 Play 스크린샷과 동시 팝업 성능은 대기.
 
+## 2026-12-01 — M11 황혼·심야 연출 / 탈출 경계 / 보호 주머니 UI
+
+- 시간 상태 소유자는 `DungeonClock`, 연출 수치는 `m11_time.csv`, 표시만 `M11NightPresentation`이 담당한다.
+- 새 Canvas·Singleton 없이 기존 부트스트랩과 HUD를 재사용했다.
+- 탈출 완료 판정을 플레이어 입력보다 먼저 실행해 Update 순서 의존성을 제거했다.
+- 영지와 던전의 보호 주머니는 동일한 `LootRuntimeState.ProtectedPocket`을 바인딩한다.

@@ -1376,3 +1376,21 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 | 원인 | 출격 전에 `true`를 저장한 직후 `BeginNewRun`의 기본 장비·포션 지급 이벤트가 아직 `IsActive=false` 상태로 자동 저장해 `false`로 덮어썼다 |
 | 수정 | `BeginNewRun` 초기화가 모두 끝난 뒤 `PrepareForExpedition`을 호출해 진행 중 플래그를 마지막에 기록한다 |
 | 관련 TC | TC-M11-50 |
+## BUG-056 — 탈출 카운트 0 이후 다음 입력에서 생환
+
+| 항목 | 내용 |
+|---|---|
+| 상태 | Fixed — Play 검증 대기 |
+| 재현 | 탈출 구역에서 체류 카운트가 0이 될 때까지 Space를 계속 누른다. |
+| 실제 | 0에서 즉시 생환하지 않고 다음 입력 Tick이 한 번 더 소비된 뒤 결과가 확정된다. |
+| 원인 | 같은 프레임에 `PlayerTurnActor.Update`가 탈출구의 `Update`보다 먼저 입력을 처리할 수 있었다. |
+| 수정 | 플레이어 입력 처리보다 표준·스크롤 탈출 완료 판정을 먼저 실행한다. |
+
+## BUG-057 — 영지 Stash에서 보호 주머니가 보이지 않음
+
+| 항목 | 내용 |
+|---|---|
+| 상태 | Fixed — Play 검증 대기 |
+| 재현 | 영지에서 Stash 화면을 연다. |
+| 실제 | 던전 인벤토리에는 있는 보호 주머니가 영지 Stash 화면에는 표시되지 않는다. |
+| 수정 | 출격 준비 열에 보호 주머니 격자를 추가하고 출격 가방과 양방향 이동을 연결한다. |

@@ -72,6 +72,11 @@ public sealed partial class ExpeditionDebugCommands
             DrawElapsedTickControls();
             GUILayout.Label("M11 시간 경계");
             GUILayout.BeginHorizontal();
+            if (GUILayout.Button("황혼 직전 1439")) SetElapsedTicks(1439f);
+            if (GUILayout.Button("황혼 시작 1440")) SetElapsedTicks(1440f);
+            if (GUILayout.Button("황혼 중간 1620")) SetElapsedTicks(1620f);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
             if (GUILayout.Button("심야 직전 1799")) SetElapsedTicks(1799f);
             if (GUILayout.Button("심야 시작 1800")) SetElapsedTicks(1800f);
             if (GUILayout.Button("7층 폐쇄 직전 2219")) SetElapsedTicks(2219f);

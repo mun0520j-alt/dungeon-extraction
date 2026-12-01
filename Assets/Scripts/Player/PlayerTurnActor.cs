@@ -323,6 +323,19 @@ public class PlayerTurnActor : MonoBehaviour, ITurnActor
 
         if (PauseMenuController.BlocksWorldInput) return;
 
+        // 탈출 완료 Tick에서는 다음 입력보다 결과 판정을 먼저 실행한다. Player.Update가
+        // DungeonStairs.Update보다 먼저 도는 프레임에 Space 홀드 입력이 한 번 더 소비되던
+        // 경계값 결함을 막는다 (2026-12-01).
+        if (isMyTurn && !isAnimating
+            && (DungeonStairs.TryResolveCompletedExtraction(this)
+                || EscapeScrollZone.TryResolveCompleted(this)))
+        {
+            queuedWaitInput = false;
+            CancelAutoRest(true);
+            ClearQueuedAutoPath();
+            return;
+        }
+
         bool worldInputBlocked = InventoryPanel.IsOpen || GroundLoot.IsSelectionOpen || Input.GetKeyDown(KeyCode.I);
         HandleSpaceInput(worldInputBlocked);
         if (worldInputBlocked)

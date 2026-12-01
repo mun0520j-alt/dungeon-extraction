@@ -196,7 +196,12 @@ public partial class EnemyTurnActor : MonoBehaviour, ITurnActor
         maxHP = Mathf.Max(1, Mathf.RoundToInt(maxHP * pct / 100f));
         currentHP = maxHP;
         attackPower = Mathf.Max(1, Mathf.RoundToInt(attackPower * pct / 100f));
-        if (spriteRenderer != null) spriteRenderer.color = M11TimeConfig.NightTint;
+        if (spriteRenderer != null)
+        {
+            spriteRenderer.color = M11TimeConfig.NightTint;
+            EliteSpriteOutline.AttachPulsing(spriteRenderer, M11TimeConfig.NightOutlineColor,
+                M11TimeConfig.NightOutlinePixels, M11TimeConfig.NightOutlinePulseSeconds);
+        }
         healthBar?.SetFill(1f);
     }
 

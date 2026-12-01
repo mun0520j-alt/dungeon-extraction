@@ -16,6 +16,8 @@ public sealed class BaseCampGridPanel : MonoBehaviour
         public Text Title;
     }
     private LootGridView gridView;
+    private LootGridView protectedPocketGridView;
+    private Text protectedPocketTitle;
     private LootGridView stashGridView;
     private LootGridView saleGridView;
     private Text title;
@@ -114,6 +116,15 @@ public sealed class BaseCampGridPanel : MonoBehaviour
         gridRect.anchorMin = gridRect.anchorMax = new Vector2(0.5f, 0.68f);
         gridRect.pivot = new Vector2(0.5f, 1f);
         gridView = gridObject.AddComponent<LootGridView>();
+
+        protectedPocketTitle = CreateText(root.transform, "ProtectedPocketTitle", "보호 주머니", 16,
+            new Vector2(0f, 0.38f), new Vector2(1f, 0.43f));
+        var pocketObject = new GameObject("ProtectedPocketGrid", typeof(RectTransform));
+        pocketObject.transform.SetParent(root.transform, false);
+        RectTransform pocketRect = pocketObject.GetComponent<RectTransform>();
+        pocketRect.anchorMin = pocketRect.anchorMax = new Vector2(0.5f, 0.37f);
+        pocketRect.pivot = new Vector2(0.5f, 1f);
+        protectedPocketGridView = pocketObject.AddComponent<LootGridView>();
 
         var stashPanel = new GameObject("BaseCampStashGrid", typeof(RectTransform), typeof(Image));
         stashPanel.transform.SetParent(hud, false);
@@ -215,6 +226,9 @@ public sealed class BaseCampGridPanel : MonoBehaviour
         gridView.SetItemClickHandler(SelectRunBagItem);
         gridView.SetItemDoubleClickHandler(MoveToStash);
         title.text = $"출격 가방 {LootRuntimeState.RunBagGrid.Width}×{LootRuntimeState.RunBagGrid.Height}";
+        protectedPocketGridView.Bind(LootRuntimeState.ProtectedPocket, LootRuntimeState.MoveProtectedPocketItem);
+        protectedPocketGridView.SetItemDoubleClickHandler(item => LootRuntimeState.TryMoveProtectedPocketItemToRunBag(item));
+        protectedPocketTitle.text = $"보호 주머니 {LootRuntimeState.ProtectedPocket.Width}×{LootRuntimeState.ProtectedPocket.Height}";
         LootGridModel stashGrid = LootRuntimeState.StashGrid;
         stashGridView.Bind(stashGrid, LootRuntimeState.MoveStashItem);
         stashGridView.SetDimPredicate(BaseCampManagementPanel.ShouldDimStashItem);
@@ -232,10 +246,16 @@ public sealed class BaseCampGridPanel : MonoBehaviour
         stashGridView.SetBagDropHandler(CanDropIntoBagIcon, DropIntoBagIcon);
         // 출격 가방 ↔ Stash 드래그 (영지)
         gridView.ClearExternalDropTargets();
+        protectedPocketGridView.ClearExternalDropTargets();
         stashGridView.AddExternalDropTarget(gridView,
             (item, x, y, rotated) => LootRuntimeState.MoveStashItemToRunBagAt(item.InstanceId, x, y, rotated));
         gridView.AddExternalDropTarget(stashGridView,
             (item, x, y, rotated) => LootRuntimeState.MoveRunBagItemToStashAt(item.InstanceId, x, y, rotated));
+        // 영지에서도 보호 주머니가 보이고, 출격 가방과 직접 드래그할 수 있다.
+        gridView.AddExternalDropTarget(protectedPocketGridView,
+            (item, x, y, rotated) => LootRuntimeState.TryMoveRunItemToProtectedPocket(item.InstanceId));
+        protectedPocketGridView.AddExternalDropTarget(gridView,
+            (item, x, y, rotated) => LootRuntimeState.TryMoveProtectedPocketItemToRunBag(item));
         if (BaseCampManagementPanel.IsSellMode)
         {
             stashGridView.AddExternalDropTarget(saleGridView,

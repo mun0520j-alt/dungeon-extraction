@@ -15,12 +15,22 @@ public sealed class EliteSpriteOutline : MonoBehaviour
     private Color outlineColor;
     private int thicknessPixels;
     private bool externallyVisible = true;
+    private float pulseSeconds;
 
     public static void Attach(SpriteRenderer target, Color color, int pixels)
     {
         if (target == null) return;
         EliteSpriteOutline outline = target.GetComponent<EliteSpriteOutline>();
         if (outline == null) outline = target.gameObject.AddComponent<EliteSpriteOutline>();
+        outline.Configure(target, color, pixels);
+    }
+
+    public static void AttachPulsing(SpriteRenderer target, Color color, int pixels, float seconds)
+    {
+        if (target == null) return;
+        EliteSpriteOutline outline = target.GetComponent<EliteSpriteOutline>();
+        if (outline == null) outline = target.gameObject.AddComponent<EliteSpriteOutline>();
+        outline.pulseSeconds = Mathf.Max(0.1f, seconds);
         outline.Configure(target, color, pixels);
     }
 
@@ -78,7 +88,10 @@ public sealed class EliteSpriteOutline : MonoBehaviour
             outline.sprite = body.sprite;
             outline.flipX = body.flipX;
             outline.flipY = body.flipY;
-            outline.color = outlineColor;
+            Color displayed = outlineColor;
+            if (pulseSeconds > 0f)
+                displayed.a *= Mathf.Lerp(0.45f, 1f, (Mathf.Sin(Time.unscaledTime * Mathf.PI * 2f / pulseSeconds) + 1f) * 0.5f);
+            outline.color = displayed;
             outline.sharedMaterial = sharedSilhouetteMaterial;
             outline.sortingLayerID = body.sortingLayerID;
             outline.sortingOrder = body.sortingOrder - 1;

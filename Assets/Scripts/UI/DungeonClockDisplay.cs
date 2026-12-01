@@ -39,6 +39,7 @@ public class DungeonClockDisplay : MonoBehaviour
     private RectTransform hourHandRect;
     private RectTransform minuteHandRect;
     private Text remainingText;
+    private Text periodText;
 
     private void Awake()
     {
@@ -104,6 +105,13 @@ public class DungeonClockDisplay : MonoBehaviour
         int remainingHours = Mathf.FloorToInt(remainingMinutes / 60f);
         int remainingMins = Mathf.FloorToInt(remainingMinutes % 60f);
         remainingText.text = $"복귀까지 {remainingHours}h {remainingMins}m";
+        if (periodText != null)
+        {
+            bool night = dungeonClock.IsNight;
+            bool twilight = !night && dungeonClock.ElapsedTicks >= M11TimeConfig.TwilightStartTicks;
+            periodText.text = night ? M11TimeConfig.NightLabel : twilight ? M11TimeConfig.TwilightLabel : string.Empty;
+            periodText.color = night ? new Color(0.95f, 0.28f, 0.32f, 1f) : new Color(0.66f, 0.72f, 0.92f, 0.9f);
+        }
     }
 
     // 12시 방향(위쪽)을 0도로 두고, 시계가 도는 방향(오른쪽 → 아래 → 왼쪽)으로 각도가 커진다.
@@ -216,6 +224,18 @@ public class DungeonClockDisplay : MonoBehaviour
         var shadow = remainingGo.AddComponent<Shadow>();
         shadow.effectColor = new Color(0f, 0f, 0f, 0.8f);
         shadow.effectDistance = new Vector2(1f, -1f);
+
+        var periodGo = new GameObject("PeriodText");
+        periodGo.transform.SetParent(panelRect, false);
+        var periodRect = periodGo.AddComponent<RectTransform>();
+        periodRect.anchorMin = periodRect.anchorMax = periodRect.pivot = new Vector2(0f, 1f);
+        periodRect.anchoredPosition = new Vector2(0f, -(faceDiameter + 24f));
+        periodRect.sizeDelta = new Vector2(faceDiameter + 60f, 22f);
+        periodText = periodGo.AddComponent<Text>();
+        periodText.font = HudFont.GetDefault();
+        periodText.fontSize = 15;
+        periodText.alignment = TextAnchor.UpperLeft;
+        periodGo.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.85f);
     }
 
     // [2026-09-04 신규] 이미 씬에 만들어져 있는 시계판에서 바늘/텍스트 참조만 다시 찾아 연결한다
@@ -227,6 +247,21 @@ public class DungeonClockDisplay : MonoBehaviour
         minuteHandRect = panelRoot.Find("Face_Border/Face_Background/MinuteHand") as RectTransform;
         var remainingTransform = panelRoot.Find("RemainingText");
         remainingText = remainingTransform != null ? remainingTransform.GetComponent<Text>() : null;
+        Transform periodTransform = panelRoot.Find("PeriodText");
+        periodText = periodTransform != null ? periodTransform.GetComponent<Text>() : null;
+        if (periodText == null)
+        {
+            var periodGo = new GameObject("PeriodText", typeof(RectTransform), typeof(Text), typeof(Shadow));
+            periodGo.transform.SetParent(panelRoot, false);
+            var rect = periodGo.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -(faceDiameter + 24f));
+            rect.sizeDelta = new Vector2(faceDiameter + 60f, 22f);
+            periodText = periodGo.GetComponent<Text>();
+            periodText.font = HudFont.GetDefault();
+            periodText.fontSize = 15;
+            periodText.alignment = TextAnchor.UpperLeft;
+        }
 
         if (hourHandRect == null || minuteHandRect == null || remainingText == null)
         {

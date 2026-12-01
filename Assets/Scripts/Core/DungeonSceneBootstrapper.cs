@@ -67,6 +67,7 @@ public class DungeonSceneBootstrapper : MonoBehaviour
         if (FindFirstObjectByType<MinimapController>() == null) gameObject.AddComponent<MinimapController>();
         if (FindFirstObjectByType<DungeonInteractionMenu>() == null) gameObject.AddComponent<DungeonInteractionMenu>();
         if (FindAnyObjectByType<M10ProgressionHUD>() == null) gameObject.AddComponent<M10ProgressionHUD>();
+        if (FindAnyObjectByType<M11NightPresentation>() == null) gameObject.AddComponent<M11NightPresentation>();
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         if (FindFirstObjectByType<ExpeditionDebugCommands>() == null) gameObject.AddComponent<ExpeditionDebugCommands>();
