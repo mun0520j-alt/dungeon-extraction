@@ -103,8 +103,10 @@ public sealed class ExpeditionResultPanel : MonoBehaviour
     {
         if (!LootRuntimeState.CanStartExpedition) return;
         LootRuntimeState.CancelSaleBasket();
-        M5SaveService.PrepareForExpedition();
         ExpeditionSession.BeginNewRun();
+        // BeginNewRun의 기본 장비·원정 한정 포션 지급이 Changed 자동 저장을 발생시킨다.
+        // 따라서 모든 출격 초기화가 끝난 뒤 마지막에 진행 중 플래그를 기록해야 강제 종료 시 MIA로 복구된다.
+        M5SaveService.PrepareForExpedition();
         SceneManager.LoadScene("InDungeon");
     }
 

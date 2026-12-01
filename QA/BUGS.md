@@ -1361,3 +1361,18 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 | 원인 | 원정 도중 생성된 Enemy도 `RegisterActor`가 `NextActionTime=0`으로 등록해 현재 전역 시각까지 과거 행동을 동기 반복했다 |
 | 수정 | 액터 등록 API에 초기 절대 시각을 추가하고, 런타임 Enemy 생성 시 현재 `DungeonClock.ElapsedTicks`를 전달한다. 초기 층 생성은 기존처럼 0을 사용한다 |
 | 관련 TC | TC-M11-49 |
+
+## BUG-055 — 원정 강제 종료 후 MIA 판정 누락
+
+| 항목 | 내용 |
+|---|---|
+| 상태 | Fixed — Play 검증 대기 |
+| Jira | 미등록 |
+| 우선순위 | Critical / P0 |
+| 발견 단계 | M11 심야 경계 Play 후 재실행 (사용자, 2026-12-01) |
+| 재현 | 영지에서 출격한 뒤 원정 중 게임을 강제 종료하고 다시 실행한다 |
+| 실제 | 세이브의 `expedition_in_progress`가 `false`라 이전 원정 MIA 복구 로그·안내가 없었다 |
+| 기대 | 진행 중 플래그를 읽어 MIA 처리하고 출격 장비·획득품을 손실하며 보호 주머니는 보존한다 |
+| 원인 | 출격 전에 `true`를 저장한 직후 `BeginNewRun`의 기본 장비·포션 지급 이벤트가 아직 `IsActive=false` 상태로 자동 저장해 `false`로 덮어썼다 |
+| 수정 | `BeginNewRun` 초기화가 모두 끝난 뒤 `PrepareForExpedition`을 호출해 진행 중 플래그를 마지막에 기록한다 |
+| 관련 TC | TC-M11-50 |
