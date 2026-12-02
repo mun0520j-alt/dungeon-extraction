@@ -356,3 +356,8 @@
 - 기존 영지 HUD Canvas와 출격 패널 안에서 팝업을 구성했으며 새 Canvas·Singleton을 추가하지 않았다.
 - `다시 보지 않기`는 진행 세이브가 아닌 PlayerPrefs UI 설정으로 영구 보존한다.
 - 보험 목록은 고정 영역 내부 스크롤로 제한해 출격 패널과의 겹침을 막았다.
+
+## 2026-12-02 — 영지·퀘스트·지도 UI 정리
+- 보험 데이터는 기존 `LootRuntimeState`를 그대로 사용하고 표시 위치만 방어구상 탭으로 옮겼다.
+- Q 퀘스트 창과 M 지도는 기존 OnGUI 컴포넌트를 재사용하며 새 Canvas·Singleton을 추가하지 않았다.
+- 두 모달 모두 `PauseMenuController.BlocksWorldInput`에 연결하고 Tick을 소비하지 않는다.

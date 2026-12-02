@@ -13,7 +13,7 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
     public static bool IsSellMode => activeInstance != null && activeInstance.merchantMode == MerchantMode.Sell;
     private static BaseCampManagementPanel activeInstance;
     private enum SortMode { Acquired, RarityHigh, RarityLow, Type }
-    private enum MerchantMode { Sell, Buy, Quest }
+    private enum MerchantMode { Sell, Buy, Quest, Insurance }
     private enum FoundInRaidFilter { All, FoundOnly, NotFound }
     private SortMode sortMode;
     private MerchantMode merchantMode;
@@ -22,7 +22,6 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
     private FoundInRaidFilter foundInRaidFilter;
     private Vector2 merchantScroll;
     private Vector2 stashScroll;
-    private Vector2 insuranceScroll;
     private string notice;
     private string pendingUniqueSale;
     private bool pendingLevelUp;
@@ -50,22 +49,19 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
     private void DrawInsuranceArea(Rect area)
     {
         GUILayout.BeginArea(area, GUI.skin.box);
-        insuranceScroll = GUILayout.BeginScrollView(insuranceScroll);
+        GUILayout.Label("원정 설정");
         if (M11EclipseState.AltarUnlocked)
         {
-            GUILayout.BeginHorizontal();
             GUILayout.Label("월식의 제단");
             if (GUILayout.Button(M11EclipseState.AltarEnabled ? "활성 — 끄기" : "비활성 — 켜기"))
             {
                 notice = M11EclipseState.ToggleAltar() ? "다음 원정 시간 상태가 변경되었습니다." : "제단이 해금되지 않았습니다.";
                 M5SaveService.SaveNow();
             }
-            GUILayout.EndHorizontal();
-            GUILayout.Space(6);
+            if (M11EclipseState.AltarEnabled) GUILayout.Label("경고: 다음 원정은 처음부터 심야입니다.");
         }
-        DrawInsurancePanel();
+        else GUILayout.Label("월식의 제단: 미해금");
         if (!string.IsNullOrEmpty(notice)) GUILayout.Label(notice);
-        GUILayout.EndScrollView();
         GUILayout.EndArea();
     }
 
@@ -73,6 +69,7 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
     {
         GUILayout.BeginArea(area, GUI.skin.box);
         GUILayout.Label($"상인   Gold {LootRuntimeState.Gold}");
+        string previousMerchant = selectedMerchantId;
         GUILayout.BeginHorizontal();
         foreach (M11MerchantDefinition merchant in M11MerchantDatabase.All)
         {
@@ -80,13 +77,22 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
                 selectedMerchantId = merchant.Id;
         }
         GUILayout.EndHorizontal();
+        if (merchantMode == MerchantMode.Insurance && selectedMerchantId != M11MerchantDatabase.Armor)
+            merchantMode = MerchantMode.Sell;
         LootRuntimeState.SetTradingMerchant(selectedMerchantId);
         MerchantMode previousMode = merchantMode;
         GUILayout.BeginHorizontal();
         if (GUILayout.Toggle(merchantMode == MerchantMode.Sell, "판매", GUI.skin.button)) merchantMode = MerchantMode.Sell;
         if (GUILayout.Toggle(merchantMode == MerchantMode.Buy, "구매", GUI.skin.button)) merchantMode = MerchantMode.Buy;
         if (GUILayout.Toggle(merchantMode == MerchantMode.Quest, "퀘스트", GUI.skin.button)) merchantMode = MerchantMode.Quest;
+        if (selectedMerchantId == M11MerchantDatabase.Armor)
+        {
+            int ready = LootRuntimeState.InsuranceReturns.Count(entry => entry.Revealed);
+            string label = ready > 0 ? $"보험 ({ready})" : "보험";
+            if (GUILayout.Toggle(merchantMode == MerchantMode.Insurance, label, GUI.skin.button)) merchantMode = MerchantMode.Insurance;
+        }
         GUILayout.EndHorizontal();
+        if (previousMerchant != selectedMerchantId || previousMode != merchantMode) merchantScroll = Vector2.zero;
         if (previousMode == MerchantMode.Sell && merchantMode != MerchantMode.Sell)
         {
             LootRuntimeState.CancelSaleBasket();
@@ -120,7 +126,8 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
             DrawEscapeScrollShopStatus();
             foreach (LootItemData item in LootItemDatabase.Items.Where(LootRuntimeState.IsMerchantPurchaseItem)) DrawPurchaseItem(item);
         }
-        else DrawQuestPanel();
+        else if (merchantMode == MerchantMode.Quest) DrawQuestPanel();
+        else DrawInsurancePanel();
         GUILayout.EndScrollView();
 
         DrawUniqueSaleConfirmation();

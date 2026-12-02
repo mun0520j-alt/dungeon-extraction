@@ -21,7 +21,7 @@ public sealed class PauseMenuController : MonoBehaviour
     public static bool BlocksForPauseMenu => IsOpen || (instance != null && instance.escapeConsumedFrame == Time.frameCount);
     // QA 디버그 패널(F6·F9)이 열려 있으면 이동·상호작용 등 월드 입력을 막는다. 공개 빌드에서는 항상 false.
     public static bool DebugPanelOpen { get; set; }
-    public static bool BlocksWorldInput => BlocksForPauseMenu || DebugPanelOpen || MinimapController.IsFullMapOpen;
+    public static bool BlocksWorldInput => BlocksForPauseMenu || DebugPanelOpen || MinimapController.IsFullMapOpen || M11QuestHUD.IsOpen;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void EnsureCreated()
@@ -53,6 +53,12 @@ public sealed class PauseMenuController : MonoBehaviour
     private void Update()
     {
         if (!Input.GetKeyDown(KeyCode.Escape)) return;
+
+        if (M11QuestHUD.CloseForEscape())
+        {
+            escapeConsumedFrame = Time.frameCount;
+            return;
+        }
 
         if (MinimapController.CloseFullMapForEscape())
         {

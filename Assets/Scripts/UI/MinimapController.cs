@@ -46,7 +46,7 @@ public sealed class MinimapController : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.M) && !PauseMenuController.BlocksForPauseMenu && !PauseMenuController.DebugPanelOpen)
         {
             if (fullMapOpen) fullMapOpen = false;
-            else if (!InventoryPanel.IsOpen && !LootingPanel.IsOpen && !GroundLoot.IsSelectionOpen) fullMapOpen = true;
+            else if (!InventoryPanel.IsOpen && !LootingPanel.IsOpen && !GroundLoot.IsSelectionOpen && !M11QuestHUD.IsOpen) fullMapOpen = true;
         }
     }
 
@@ -130,21 +130,31 @@ public sealed class MinimapController : MonoBehaviour
 
     private void DrawFullMap()
     {
-        Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0, 0, 0, .82f));
-        Rect panel = new Rect(Screen.width * .08f, Screen.height * .06f, Screen.width * .84f, Screen.height * .88f);
-        GUI.Box(panel, "현재 층 지도  ·  M / Esc 닫기");
-        Rect content = new Rect(panel.x + 24f, panel.y + 34f, panel.width - 48f, panel.height - 58f);
+        Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(.025f, .04f, .065f, 1f));
+        Rect panel = new Rect(Screen.width * .06f, Screen.height * .055f, Screen.width * .88f, Screen.height * .89f);
+        Fill(panel, new Color(.055f, .075f, .11f, 1f));
+        Stroke(panel, new Color(.42f, .55f, .7f), 2f);
+        GUI.Label(new Rect(panel.x + 24f, panel.y + 14f, panel.width - 48f, 30f),
+            $"{ExpeditionSession.CurrentFloor}층 지도    방문한 방 {visited.Count}/{rooms.Count}    ·    M / Esc 닫기");
+        Rect content = new Rect(panel.x + 28f, panel.y + 58f, panel.width - 270f, panel.height - 88f);
         GetMapBounds(out int minX, out int minY, out int maxX, out int maxY);
         float scale = Mathf.Min(content.width / Mathf.Max(1, maxX - minX + 1), content.height / Mathf.Max(1, maxY - minY + 1));
+        float mapWidth = (maxX - minX + 1) * scale;
+        float mapHeight = (maxY - minY + 1) * scale;
+        Rect mapRect = new Rect(content.center.x - mapWidth * .5f, content.center.y - mapHeight * .5f, mapWidth, mapHeight);
+        Fill(mapRect, new Color(.025f, .03f, .045f));
+        Stroke(mapRect, new Color(.18f, .24f, .32f), 2f);
         foreach (Vector3Int cell in floor.cellBounds.allPositionsWithin)
         {
             int roomId = DungeonRoomRegistry.GetRoomId(floor, cell);
             if (!visited.Contains(roomId) || !floor.HasTile(cell)) continue;
-            Rect tile = new Rect(content.x + (cell.x - minX) * scale, content.y + (maxY - cell.y) * scale, Mathf.Max(1f, scale), Mathf.Max(1f, scale));
-            Fill(tile, roomId == currentRoom ? new Color(.3f, .46f, .43f) : new Color(.28f, .29f, .32f));
-            if (walls != null && walls.HasTile(cell)) Fill(tile, new Color(.1f, .1f, .12f));
+            Rect tile = new Rect(mapRect.x + (cell.x - minX) * scale, mapRect.y + (maxY - cell.y) * scale, Mathf.Max(1f, scale), Mathf.Max(1f, scale));
+            Fill(tile, roomId == currentRoom ? new Color(.22f, .52f, .43f) : new Color(.28f, .34f, .43f));
+            Stroke(tile, new Color(.12f, .16f, .22f), 1f);
+            if (walls != null && walls.HasTile(cell)) Fill(tile, new Color(.09f, .11f, .15f));
         }
-        DrawPlayerAndIcons(content, minX, minY, maxX, maxY, true);
+        DrawPlayerAndIcons(mapRect, minX, minY, maxX, maxY, true);
+        DrawLegend(new Rect(panel.xMax - 215f, panel.y + 72f, 180f, 285f));
     }
 
     private void DrawPlayerAndIcons(Rect rect, int minX, int minY, int maxX, int maxY, bool full)
@@ -181,6 +191,33 @@ public sealed class MinimapController : MonoBehaviour
     }
 
     private void Fill(Rect rect, Color color) { Color old = GUI.color; GUI.color = color; GUI.DrawTexture(rect, pixel); GUI.color = old; }
+    private void Stroke(Rect rect, Color color, float width)
+    {
+        Fill(new Rect(rect.x, rect.y, rect.width, width), color);
+        Fill(new Rect(rect.x, rect.yMax - width, rect.width, width), color);
+        Fill(new Rect(rect.x, rect.y, width, rect.height), color);
+        Fill(new Rect(rect.xMax - width, rect.y, width, rect.height), color);
+    }
+
+    private void DrawLegend(Rect rect)
+    {
+        Fill(rect, new Color(.035f, .05f, .075f, 1f));
+        Stroke(rect, new Color(.2f, .3f, .42f), 1f);
+        GUI.Label(new Rect(rect.x + 14f, rect.y + 12f, 150f, 24f), "지도 범례");
+        DrawLegendRow(rect, 48f, Color.white, "현재 위치");
+        DrawLegendRow(rect, 80f, new Color(.22f, .52f, .43f), "현재 방");
+        DrawLegendRow(rect, 112f, new Color(1f, .75f, .15f), "상자");
+        DrawLegendRow(rect, 144f, Color.cyan, "계단");
+        DrawLegendRow(rect, 176f, new Color(.1f, 1f, .55f), "탈출구");
+        DrawLegendRow(rect, 208f, new Color(1f, .45f, .1f), "바닥 전리품");
+        DrawLegendRow(rect, 240f, new Color(.65f, .3f, 1f), "제단·월식 파편");
+    }
+
+    private void DrawLegendRow(Rect rect, float y, Color color, string label)
+    {
+        Fill(new Rect(rect.x + 14f, rect.y + y, 14f, 14f), color);
+        GUI.Label(new Rect(rect.x + 38f, rect.y + y - 3f, 128f, 22f), label);
+    }
     private void DrawLine(Vector2 a, Vector2 b, Color color, float width)
     {
         Matrix4x4 old = GUI.matrix; GUIUtility.RotateAroundPivot(Vector2.SignedAngle(Vector2.right, b - a), a);
