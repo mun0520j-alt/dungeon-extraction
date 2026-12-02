@@ -138,6 +138,46 @@ public static partial class LootRuntimeState
         return true;
     }
 
+    // BUG-067: 줍기·루팅 자동 획득에서 출격 가방이 가득 찼거나 14개 상한에 걸리면,
+    // 허용 품목은 보호 주머니 빈칸에 자동으로 넣는다. 주머니는 개수 상한에서 빠진다(결정 22).
+    public static bool TryAddToRunBagOrProtectedPocket(LootItemInstance item, out bool placedInPocket)
+    {
+        placedInPocket = false;
+        if (TryAddToRunBag(item)) return true;
+        string bagFailure = LastFailureReason;
+        if (!ExpeditionSession.IsActive || !IsProtectedPocketAllowed(item)) return false;
+        if (!protectedPocket.TryAutoPlace(item, out _)) { LastFailureReason = bagFailure; return false; }
+        droppedInsuredThisRun.Remove(item.InstanceId);
+        placedInPocket = true;
+        LastFailureReason = null;
+        Changed?.Invoke();
+        return true;
+    }
+
+    public static bool RemoveFromProtectedPocket(string instanceId)
+    {
+        if (!protectedPocket.Remove(instanceId, out _)) return false;
+        Changed?.Invoke();
+        return true;
+    }
+
+    public static bool IsInProtectedPocket(LootItemInstance item)
+        => item != null && protectedPocket.Find(item.InstanceId) != null;
+
+    // BUG-068: 보호 주머니 안의 소비 아이템도 바로 사용할 수 있다.
+    public static bool TryConsumeCarriedOrPocketItem(string instanceId, string expectedItemId)
+    {
+        if (string.IsNullOrEmpty(instanceId)) return TryConsumeRunBagItemByItemId(expectedItemId);
+        LootGridPlacement placement = protectedPocket.Find(instanceId);
+        if (placement?.Item == null) return TryConsumeRunBagItem(instanceId, expectedItemId);
+        if (!string.Equals(placement.Item.Definition?.Id, expectedItemId, StringComparison.Ordinal))
+            return Fail("사용할 아이템을 찾을 수 없습니다.");
+        protectedPocket.Remove(instanceId, out _);
+        LastFailureReason = null;
+        Changed?.Invoke();
+        return true;
+    }
+
     private static LootItemInstance FindCarriedByInstanceId(string instanceId)
     {
         foreach (LootItemInstance root in runBag)

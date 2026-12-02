@@ -422,6 +422,7 @@ public class InventoryPanel : MonoBehaviour
             bool pocketChanged = pocketRect != null && pocketRect.sizeDelta != pocketSize;
             protectedPocketGridView.Bind(LootRuntimeState.ProtectedPocket, LootRuntimeState.MoveProtectedPocketItem);
             protectedPocketGridView.SetItemDoubleClickHandler(item => LootRuntimeState.TryMoveProtectedPocketItemToRunBag(item));
+            protectedPocketGridView.SetItemClickHandler(SelectBagItem); // BUG-068: 주머니 아이템 선택·사용
             LayoutElement pocketElement = protectedPocketGridView.GetComponent<LayoutElement>();
             if (pocketElement != null)
             {
@@ -794,10 +795,19 @@ public class InventoryPanel : MonoBehaviour
         if (item?.Definition == null) return;
         selectedBagItem = item;
         EnsureItemActions(panelRoot.transform);
+        // BUG-068: 보호 주머니 아이템은 소비품만 '사용', '보호' 자리는 '꺼내기', 버리기는 숨긴다.
+        bool inPocket = LootRuntimeState.IsInProtectedPocket(item);
+        if (inPocket) bagGridView?.ClearSelection();
+        else protectedPocketGridView?.ClearSelection();
+        Transform protectTransform = actionRoot.transform.Find("Protect");
+        Text protectText = protectTransform != null ? protectTransform.Find("Label")?.GetComponent<Text>() : null;
+        if (protectText != null) protectText.text = inPocket ? "꺼내기" : "보호";
+        Transform dropTransform = actionRoot.transform.Find("Drop");
+        if (dropTransform != null) dropTransform.gameObject.SetActive(!inPocket);
         actionLabel.text = $"{item.Definition.Name} [{item.Definition.Rarity}]";
         if (actionEquipButton != null)
         {
-            bool actionable = item.Definition.Type != LootItemType.Junk;
+            bool actionable = inPocket ? item.Definition.Type == LootItemType.Consumable : item.Definition.Type != LootItemType.Junk;
             actionEquipButton.gameObject.SetActive(actionable);
             actionEquipButton.interactable = actionable;
             Text actionText = actionEquipButton.transform.Find("Label")?.GetComponent<Text>();
@@ -891,7 +901,8 @@ public class InventoryPanel : MonoBehaviour
         {
             if (M10ProgressionDatabase.Potion(selectedBagItem.Definition.Id) != null)
             {
-                if (!M10RunProgression.TryUsePotion(selectedBagItem.Definition.Id, PlayerTurnActor.Instance, out string potionFailure))
+                if (!M10RunProgression.TryUsePotion(selectedBagItem.Definition.Id, PlayerTurnActor.Instance, out string potionFailure,
+                        selectedBagItem.InstanceId))
                 {
                     SetBagNotice(potionFailure);
                     return;
@@ -965,6 +976,7 @@ public class InventoryPanel : MonoBehaviour
     {
         selectedBagItem = null;
         bagGridView?.ClearSelection();
+        protectedPocketGridView?.ClearSelection();
         if (actionRoot != null) actionRoot.SetActive(false);
     }
 
@@ -1007,6 +1019,7 @@ public class InventoryPanel : MonoBehaviour
         protectedPocketGridView = gridGo.AddComponent<LootGridView>();
         protectedPocketGridView.Bind(LootRuntimeState.ProtectedPocket, LootRuntimeState.MoveProtectedPocketItem);
         protectedPocketGridView.SetItemDoubleClickHandler(item => LootRuntimeState.TryMoveProtectedPocketItemToRunBag(item));
+        protectedPocketGridView.SetItemClickHandler(SelectBagItem); // BUG-068: 주머니 아이템 선택·사용
     }
 
     private void EnsureProtectedPocketBindings(Transform root)
@@ -1020,12 +1033,15 @@ public class InventoryPanel : MonoBehaviour
         protectedPocketGridView = grid.GetComponent<LootGridView>() ?? grid.gameObject.AddComponent<LootGridView>();
         protectedPocketGridView.Bind(LootRuntimeState.ProtectedPocket, LootRuntimeState.MoveProtectedPocketItem);
         protectedPocketGridView.SetItemDoubleClickHandler(item => LootRuntimeState.TryMoveProtectedPocketItemToRunBag(item));
+        protectedPocketGridView.SetItemClickHandler(SelectBagItem); // BUG-068: 주머니 아이템 선택·사용
     }
 
     private void MoveSelectedToProtectedPocket()
     {
         if (selectedBagItem == null) return;
-        bool moved = LootRuntimeState.TryMoveRunItemToProtectedPocket(selectedBagItem.InstanceId);
+        bool moved = LootRuntimeState.IsInProtectedPocket(selectedBagItem)
+            ? LootRuntimeState.TryMoveProtectedPocketItemToRunBag(selectedBagItem)
+            : LootRuntimeState.TryMoveRunItemToProtectedPocket(selectedBagItem.InstanceId);
         SetBagNotice(moved ? null : LootRuntimeState.LastFailureReason);
         if (moved) HideItemActions();
     }

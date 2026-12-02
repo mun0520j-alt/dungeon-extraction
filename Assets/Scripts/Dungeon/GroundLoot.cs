@@ -104,12 +104,13 @@ public sealed class GroundLoot : MonoBehaviour
         LootItemInstance picked = target.item;
         bool spent = player.TryPerformTimedAction(TickCost.PickUp, "PickUp", () =>
         {
-            if (!LootRuntimeState.TryAddToRunBag(picked))
+            if (!LootRuntimeState.TryAddToRunBagOrProtectedPocket(picked, out bool toPocket))
             {
                 Debug.Log("[Loot] 가방이 가득 차 아이템을 바닥에 남겼습니다.");
                 return false;
             }
             target.item = null;
+            if (toPocket) CombatFeedback.AddLine($"가방이 가득 차 {picked.Definition.Name}을(를) 보호 주머니에 넣음");
             M3MeasurementAutomation.RecordItemAcquired();
             Debug.Log($"[Loot] {picked.Definition.Name} ({picked.Definition.Rarity}) 획득 — {LootRuntimeState.RunBag.Count}/{LootRuntimeState.BagCapacity}");
             Destroy(target.gameObject);
