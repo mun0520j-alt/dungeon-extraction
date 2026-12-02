@@ -152,6 +152,8 @@ public class PlayerTurnActor : MonoBehaviour, ITurnActor
     private bool queuedWaitInput;
     private bool resultResolutionInputLocked;
     private bool autoRestActive;
+    // 자동 휴식(Space 길게) 중인지. Enemy가 휴식 중 이동 연출을 생략·가속하는 데 쓴다 (BUG-066).
+    public bool IsAutoResting => autoRestActive;
     private bool spaceHoldActivated;
     private float spacePressedAt;
     private int consecutiveWaitTicks;
