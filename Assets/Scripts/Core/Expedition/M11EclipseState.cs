@@ -4,10 +4,13 @@ using UnityEngine.Tilemaps;
 // 월식 퀘스트의 원정 상태와 영지 제단 해금 상태를 한 곳에서 소유한다.
 public static class M11EclipseState
 {
+    private const string DepartureWarningSuppressedKey = "M11.EclipseDepartureWarningSuppressed";
     public static bool AltarUnlocked { get; private set; }
     public static bool AltarEnabled { get; private set; }
     public static bool QuestAcceptedThisRun { get; private set; }
     public static bool FragmentAcquiredThisRun { get; private set; }
+    public static bool DepartureWarningSuppressed { get; private set; }
+    public static bool ShouldWarnBeforeDeparture => AltarEnabled && !DepartureWarningSuppressed;
     private static bool fragmentSpawned;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -15,6 +18,7 @@ public static class M11EclipseState
     {
         AltarUnlocked = false;
         AltarEnabled = false;
+        DepartureWarningSuppressed = PlayerPrefs.GetInt(DepartureWarningSuppressedKey, 0) != 0;
         ResetRun();
     }
 
@@ -83,10 +87,18 @@ public static class M11EclipseState
         return true;
     }
 
+    public static void SuppressDepartureWarningPermanently()
+    {
+        DepartureWarningSuppressed = true;
+        PlayerPrefs.SetInt(DepartureWarningSuppressedKey, 1);
+        PlayerPrefs.Save();
+    }
+
     public static void RestorePersistent(bool unlocked, bool enabled)
     {
         AltarUnlocked = unlocked;
         AltarEnabled = unlocked && enabled;
+        DepartureWarningSuppressed = PlayerPrefs.GetInt(DepartureWarningSuppressedKey, 0) != 0;
     }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD

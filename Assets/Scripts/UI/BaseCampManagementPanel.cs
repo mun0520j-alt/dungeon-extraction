@@ -22,6 +22,7 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
     private FoundInRaidFilter foundInRaidFilter;
     private Vector2 merchantScroll;
     private Vector2 stashScroll;
+    private Vector2 insuranceScroll;
     private string notice;
     private string pendingUniqueSale;
     private bool pendingLevelUp;
@@ -49,15 +50,22 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
     private void DrawInsuranceArea(Rect area)
     {
         GUILayout.BeginArea(area, GUI.skin.box);
+        insuranceScroll = GUILayout.BeginScrollView(insuranceScroll);
         if (M11EclipseState.AltarUnlocked)
         {
+            GUILayout.BeginHorizontal();
             GUILayout.Label("월식의 제단");
-            if (GUILayout.Button(M11EclipseState.AltarEnabled ? "월식 활성 — 끄기" : "월식 비활성 — 켜기"))
+            if (GUILayout.Button(M11EclipseState.AltarEnabled ? "활성 — 끄기" : "비활성 — 켜기"))
+            {
                 notice = M11EclipseState.ToggleAltar() ? "다음 원정 시간 상태가 변경되었습니다." : "제단이 해금되지 않았습니다.";
+                M5SaveService.SaveNow();
+            }
+            GUILayout.EndHorizontal();
             GUILayout.Space(6);
         }
         DrawInsurancePanel();
         if (!string.IsNullOrEmpty(notice)) GUILayout.Label(notice);
+        GUILayout.EndScrollView();
         GUILayout.EndArea();
     }
 

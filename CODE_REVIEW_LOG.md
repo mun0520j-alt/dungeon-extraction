@@ -351,3 +351,8 @@
 - 탐험 상태 변경은 `DiscoverRoom`과 `RoomDiscovered` 이벤트 한 곳으로 모았다.
 - 전체 지도 모달은 `PauseMenuController.BlocksWorldInput`에 연결하며 새 Canvas·Singleton·세이브 필드를 추가하지 않았다.
 - 미탐험 방과 연결선은 모두 숨기는 방식을 사용한다.
+
+## 2026-12-02 — 월식 출격 경고·보험 UI
+- 기존 영지 HUD Canvas와 출격 패널 안에서 팝업을 구성했으며 새 Canvas·Singleton을 추가하지 않았다.
+- `다시 보지 않기`는 진행 세이브가 아닌 PlayerPrefs UI 설정으로 영구 보존한다.
+- 보험 목록은 고정 영역 내부 스크롤로 제한해 출격 패널과의 겹침을 막았다.

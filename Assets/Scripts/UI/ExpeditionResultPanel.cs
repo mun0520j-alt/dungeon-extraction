@@ -8,6 +8,9 @@ public sealed class ExpeditionResultPanel : MonoBehaviour
     private RectTransform panelRect;
     private Button startButton;
     private Text startLabel;
+    private GameObject eclipseWarningRoot;
+    private Text eclipseSuppressLabel;
+    private bool suppressEclipseWarning;
 
     private void Start()
     {
@@ -82,6 +85,7 @@ public sealed class ExpeditionResultPanel : MonoBehaviour
         labelRect.anchorMin = Vector2.zero;
         labelRect.anchorMax = Vector2.one;
         labelRect.offsetMin = labelRect.offsetMax = Vector2.zero;
+        BuildEclipseWarning(root);
         RefreshStartButton();
     }
 
@@ -99,15 +103,100 @@ public sealed class ExpeditionResultPanel : MonoBehaviour
         return go;
     }
 
-    private static void StartExpedition()
+    private void StartExpedition()
     {
         if (!LootRuntimeState.CanStartExpedition) return;
+        if (M11EclipseState.ShouldWarnBeforeDeparture)
+        {
+            suppressEclipseWarning = false;
+            RefreshSuppressLabel();
+            eclipseWarningRoot.SetActive(true);
+            eclipseWarningRoot.transform.SetAsLastSibling();
+            return;
+        }
+        BeginExpedition();
+    }
+
+    private static void BeginExpedition()
+    {
         LootRuntimeState.CancelSaleBasket();
         ExpeditionSession.BeginNewRun();
         // BeginNewRun의 기본 장비·원정 한정 포션 지급이 Changed 자동 저장을 발생시킨다.
         // 따라서 모든 출격 초기화가 끝난 뒤 마지막에 진행 중 플래그를 기록해야 강제 종료 시 MIA로 복구된다.
         M5SaveService.PrepareForExpedition();
         SceneManager.LoadScene("InDungeon");
+    }
+
+    private void BuildEclipseWarning(Transform root)
+    {
+        eclipseWarningRoot = CreateUiObject("EclipseDepartureWarning", root);
+        RectTransform overlayRect = eclipseWarningRoot.GetComponent<RectTransform>();
+        overlayRect.anchorMin = Vector2.zero;
+        overlayRect.anchorMax = Vector2.one;
+        overlayRect.offsetMin = overlayRect.offsetMax = Vector2.zero;
+        Image dim = eclipseWarningRoot.AddComponent<Image>();
+        dim.color = new Color(0f, 0f, 0f, 0.78f);
+
+        GameObject dialog = CreateUiObject("Dialog", eclipseWarningRoot.transform);
+        RectTransform dialogRect = dialog.GetComponent<RectTransform>();
+        dialogRect.anchorMin = new Vector2(0.5f, 0.5f);
+        dialogRect.anchorMax = new Vector2(0.5f, 0.5f);
+        dialogRect.pivot = new Vector2(0.5f, 0.5f);
+        dialogRect.sizeDelta = new Vector2(520f, 310f);
+        Image dialogImage = dialog.AddComponent<Image>();
+        dialogImage.color = new Color(0.08f, 0.09f, 0.16f, 0.98f);
+
+        GameObject messageObject = CreateUiObject("Message", dialog.transform);
+        RectTransform messageRect = messageObject.GetComponent<RectTransform>();
+        messageRect.anchorMin = new Vector2(0.08f, 0.35f);
+        messageRect.anchorMax = new Vector2(0.92f, 0.9f);
+        messageRect.offsetMin = messageRect.offsetMax = Vector2.zero;
+        Text message = messageObject.AddComponent<Text>();
+        message.font = HudFont.GetDefault();
+        message.fontSize = 22;
+        message.alignment = TextAnchor.MiddleCenter;
+        message.color = new Color(0.82f, 0.9f, 1f);
+        message.text = "월식이 활성화되어 있습니다\n\n원정 시작부터 심야가 유지되며\n심야 몬스터와 심야 드롭 규칙이 적용됩니다.";
+
+        Button suppressButton = CreateDialogButton(dialog.transform, "Suppress", new Vector2(0.12f, 0.21f), new Vector2(0.88f, 0.34f), out eclipseSuppressLabel);
+        suppressButton.onClick.AddListener(() => { suppressEclipseWarning = !suppressEclipseWarning; RefreshSuppressLabel(); });
+
+        Button cancelButton = CreateDialogButton(dialog.transform, "Cancel", new Vector2(0.1f, 0.05f), new Vector2(0.46f, 0.18f), out Text cancelLabel);
+        cancelLabel.text = "취소";
+        cancelButton.onClick.AddListener(() => eclipseWarningRoot.SetActive(false));
+
+        Button departButton = CreateDialogButton(dialog.transform, "Depart", new Vector2(0.54f, 0.05f), new Vector2(0.9f, 0.18f), out Text departLabel);
+        departLabel.text = "월식 원정 출격";
+        departButton.onClick.AddListener(() =>
+        {
+            if (suppressEclipseWarning) M11EclipseState.SuppressDepartureWarningPermanently();
+            eclipseWarningRoot.SetActive(false);
+            BeginExpedition();
+        });
+        eclipseWarningRoot.SetActive(false);
+    }
+
+    private static Button CreateDialogButton(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, out Text label)
+    {
+        GameObject buttonObject = CreateUiObject(name, parent);
+        RectTransform rect = buttonObject.GetComponent<RectTransform>();
+        rect.anchorMin = anchorMin; rect.anchorMax = anchorMax; rect.offsetMin = rect.offsetMax = Vector2.zero;
+        Image image = buttonObject.AddComponent<Image>();
+        image.color = new Color(0.18f, 0.34f, 0.48f, 1f);
+        Button button = buttonObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        GameObject labelObject = CreateUiObject("Label", buttonObject.transform);
+        RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+        labelRect.anchorMin = Vector2.zero; labelRect.anchorMax = Vector2.one; labelRect.offsetMin = labelRect.offsetMax = Vector2.zero;
+        label = labelObject.AddComponent<Text>();
+        label.font = HudFont.GetDefault(); label.fontSize = 18; label.alignment = TextAnchor.MiddleCenter; label.color = Color.white;
+        return button;
+    }
+
+    private void RefreshSuppressLabel()
+    {
+        if (eclipseSuppressLabel != null)
+            eclipseSuppressLabel.text = suppressEclipseWarning ? "[✓] 이 경고 다시 보지 않기" : "[ ] 이 경고 다시 보지 않기";
     }
 
     private void RefreshStartButton()
