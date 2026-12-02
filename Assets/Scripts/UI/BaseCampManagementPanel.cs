@@ -330,7 +330,7 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
         }
 
         QuestRuntimeState.ActiveQuestState merchantActive = QuestRuntimeState.ActiveForMerchant(selectedMerchantId);
-        QuestRuntimeState.ActiveQuestState pouchActive = selectedMerchantId == M11MerchantDatabase.General ? QuestRuntimeState.ActivePouchQuest : null;
+        QuestRuntimeState.ActiveQuestState pouchActive = selectedMerchantId == M11MerchantDatabase.Supply ? QuestRuntimeState.ActivePouchQuest : null;
         QuestDefinition[] available = QuestDefinitionDatabase.All
             .Where(quest => quest.MerchantId == selectedMerchantId).Where(QuestRuntimeState.CanAccept).ToArray();
         if (available.Length > 0)

@@ -151,7 +151,7 @@ public sealed class MinimapController : MonoBehaviour
     {
         PlayerTurnActor player = PlayerTurnActor.Instance;
         if (player != null) DrawCellMarker(rect, player.CurrentCell, minX, minY, maxX, maxY, Color.white, full ? 8f : 6f);
-        foreach (Transform target in FindObjectsByType<Transform>(FindObjectsSortMode.None))
+        foreach (Transform target in FindObjectsByType<Transform>())
         {
             if (target == null || target.GetComponent<EnemyTurnActor>() != null) continue;
             string n = target.name.ToLowerInvariant();
