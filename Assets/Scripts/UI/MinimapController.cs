@@ -21,6 +21,15 @@ public sealed class MinimapController : MonoBehaviour
     private bool fullMapOpen;
     private Texture2D pixel;
 
+    // 지도 아이콘 종류. 순서가 곧 미니맵 방 노드 안 표시 순서다.
+    private enum MapIconKind { Chest, Stairs, Exit, Loot, Altar }
+    private static readonly Color[] IconColors =
+    {
+        new Color(1f, .75f, .15f), Color.cyan, new Color(.1f, 1f, .55f), new Color(1f, .45f, .1f), new Color(.65f, .3f, 1f)
+    };
+    private readonly List<(Vector3Int Cell, int Room, MapIconKind Kind)> iconCache = new List<(Vector3Int, int, MapIconKind)>();
+    private int iconCacheFrame = -1;
+
     public static MinimapController Instance { get; private set; }
     public static bool IsFullMapOpen => Instance != null && Instance.fullMapOpen;
     public static event Action<int> RoomDiscovered;
@@ -120,12 +129,27 @@ public sealed class MinimapController : MonoBehaviour
             rect.yMax - (p.y - minY) / Mathf.Max(1, maxY - minY + 1) * rect.height);
         foreach ((int a, int b) in links)
             if (visited.Contains(a) && visited.Contains(b)) DrawLine(map(rooms[a].Center), map(rooms[b].Center), new Color(.45f, .5f, .58f), 2f);
+        // 미니맵은 방 단위 구조도다. 실제 좌표 아이콘·플레이어 점을 얹으면 M 지도와 축척이 달라
+        // 아이콘이 방 사이에 떠 보이므로, 아이콘은 해당 방 노드 안에 종류별로 나란히 그린다.
+        RefreshIconCache();
         foreach (RoomInfo room in rooms.Values.Where(r => visited.Contains(r.Id)))
         {
+            List<MapIconKind> kinds = iconCache.Where(i => i.Room == room.Id).Select(i => i.Kind).Distinct().OrderBy(k => k).ToList();
+            const float iconSize = 6f, iconGap = 2f;
+            float nodeWidth = Mathf.Max(26f, kinds.Count * (iconSize + iconGap) + 6f);
             Vector2 center = map(room.Center);
-            Fill(new Rect(center.x - 13f, center.y - 9f, 26f, 18f), room.Id == currentRoom ? new Color(.2f, .85f, .65f) : new Color(.35f, .4f, .48f));
+            Rect node = new Rect(center.x - nodeWidth * .5f, center.y - 9f, nodeWidth, 18f);
+            bool current = room.Id == currentRoom;
+            Fill(node, current ? new Color(.2f, .85f, .65f) : new Color(.35f, .4f, .48f));
+            if (current) Stroke(node, Color.white, 2f);
+            float startX = node.center.x - (kinds.Count * (iconSize + iconGap) - iconGap) * .5f;
+            for (int i = 0; i < kinds.Count; i++)
+            {
+                Rect icon = new Rect(startX + i * (iconSize + iconGap), node.center.y - iconSize * .5f, iconSize, iconSize);
+                Fill(new Rect(icon.x - 1f, icon.y - 1f, icon.width + 2f, icon.height + 2f), new Color(.05f, .06f, .09f));
+                Fill(icon, IconColors[(int)kinds[i]]);
+            }
         }
-        DrawPlayerAndIcons(rect, minX, minY, maxX, maxY, false);
     }
 
     private void DrawFullMap()
@@ -157,23 +181,37 @@ public sealed class MinimapController : MonoBehaviour
         DrawLegend(new Rect(panel.xMax - 215f, panel.y + 72f, 180f, 285f));
     }
 
+    // M 전체 지도 전용: 실제 타일 좌표에 아이콘과 현재 위치를 찍는다 (미니맵은 방 노드 안에 그림).
     private void DrawPlayerAndIcons(Rect rect, int minX, int minY, int maxX, int maxY, bool full)
     {
+        RefreshIconCache();
+        foreach (var (cell, _, kind) in iconCache)
+            DrawCellMarker(rect, cell, minX, minY, maxX, maxY, IconColors[(int)kind], full ? 7f : 5f);
         PlayerTurnActor player = PlayerTurnActor.Instance;
         if (player != null) DrawCellMarker(rect, player.CurrentCell, minX, minY, maxX, maxY, Color.white, full ? 8f : 6f);
+    }
+
+    // OnGUI는 한 프레임에 여러 번 불리므로 씬 전체 탐색은 프레임당 1회로 제한한다.
+    private void RefreshIconCache()
+    {
+        if (iconCacheFrame == Time.frameCount) return;
+        iconCacheFrame = Time.frameCount;
+        iconCache.Clear();
+        if (floor == null) return;
         foreach (Transform target in FindObjectsByType<Transform>())
         {
             if (target == null || target.GetComponent<EnemyTurnActor>() != null) continue;
             string n = target.name.ToLowerInvariant();
-            Color color;
-            if (n.Contains("chest")) color = new Color(1f, .75f, .15f);
-            else if (n.Contains("stair")) color = Color.cyan;
-            else if (n.Contains("escapeexit")) color = new Color(.1f, 1f, .55f);
-            else if (n.Contains("loot") || n.Contains("pile")) color = new Color(1f, .45f, .1f);
-            else if (n.Contains("altar") || n.Contains("fragment")) color = new Color(.65f, .3f, 1f);
+            MapIconKind kind;
+            if (n.Contains("chest")) kind = MapIconKind.Chest;
+            else if (n.Contains("stair")) kind = MapIconKind.Stairs;
+            else if (n.Contains("escapeexit")) kind = MapIconKind.Exit;
+            else if (n.Contains("loot") || n.Contains("pile")) kind = MapIconKind.Loot;
+            else if (n.Contains("altar") || n.Contains("fragment")) kind = MapIconKind.Altar;
             else continue;
             Vector3Int cell = floor.WorldToCell(target.position);
-            if (visited.Contains(DungeonRoomRegistry.GetRoomId(floor, cell))) DrawCellMarker(rect, cell, minX, minY, maxX, maxY, color, full ? 7f : 5f);
+            int room = DungeonRoomRegistry.GetRoomId(floor, cell);
+            if (room >= 0 && visited.Contains(room)) iconCache.Add((cell, room, kind));
         }
     }
 
