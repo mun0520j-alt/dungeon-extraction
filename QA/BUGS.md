@@ -1491,7 +1491,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — 벽 회피·추적선 Play 재검증 대기 (2026-12-14) |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-14, M11 체크리스트 13판) |
 | 심각도 / 우선순위 | Minor / P2 (체감) |
 | 재현 | 층에 돌아다니는 몹이 있는 상태에서 인접 몹을 공격하거나 포션을 쓴다. |
 | 기대 | 행동 후 바로 다음 입력이 가능하다. |
