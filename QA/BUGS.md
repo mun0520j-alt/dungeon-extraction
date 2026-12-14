@@ -1491,7 +1491,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Open — 수정 방향 결정 대기 (테스트 후) |
+| 상태 | Open — M11 포함 결정 (2026-12-14). Codex 작업지시 `Codex_작업지시_2026-12-14_BUG067_다중Tick연출.md` |
 | 심각도 / 우선순위 | Minor / P2 (체감) |
 | 재현 | 층에 돌아다니는 몹이 있는 상태에서 인접 몹을 공격하거나 포션을 쓴다. |
 | 기대 | 행동 후 바로 다음 입력이 가능하다. |
