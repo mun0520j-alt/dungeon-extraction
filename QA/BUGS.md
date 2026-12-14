@@ -1290,7 +1290,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — Play 검증 대기 (TC-M10-33) |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-14, TC-M10-33) |
 | Jira | DUN-83 |
 | 심각도 | Critical |
 | 우선순위 | P0 |
@@ -1308,7 +1308,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — Play 검증 대기 |
+| 상태 | Closed (잠정) — 현재 몬스터를 goblin·chest_mimic·orc_warrior 3종으로 한정해 혼입 대상(zombie·slug 계열)이 게임에 나오지 않음. 다른 스프라이트를 다시 쓰면 TC-M10-50~53 재검증 (2026-12-14) |
 | Jira | DUN-84 |
 | 우선순위 | Major / P1 |
 | 재현 | zombie·slug 및 단일 `_anim` 몬스터를 생성해 대기·이동 관찰 |
@@ -1339,7 +1339,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — Play 검증 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-14, TC-M10-59, M11 체크리스트 12-5) |
 | Jira | DUN-85 |
 | 우선순위 | Minor / P2 |
 | 발견 단계 | M10 Play (사용자, 2026-11-24) |
