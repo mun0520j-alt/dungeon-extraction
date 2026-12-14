@@ -110,7 +110,14 @@ public sealed partial class ExpeditionDebugCommands
         GUILayout.Label("M11 월식 QA");
         GUILayout.Label($"제단: {(M11EclipseState.AltarUnlocked ? (M11EclipseState.AltarEnabled ? "해금·ON" : "해금·OFF") : "미해금")}"
             + $" · 퀘스트: {(M11EclipseState.QuestAcceptedThisRun ? "수락" : "미수락")}"
-            + $" · 파편: {(M11EclipseState.FragmentAcquiredThisRun ? "획득" : "미획득")}");
+            + $" · 파편: {(M11EclipseState.FragmentAcquiredThisRun ? "획득" : M11EclipseInteractable.HasActiveFragment ? $"생성 {M11EclipseInteractable.ActiveFragmentCell}" : "미생성")}");
+        if (inDungeon && GUILayout.Button("현재 층 최원거리 파편 강제 생성"))
+        {
+            PlayerTurnActor actor = PlayerTurnActor.Instance;
+            bool spawned = actor != null && M11EclipseState.DebugSpawnFragment(
+                actor.FloorTilemap, actor.WallsTilemap, actor.CurrentCell);
+            Debug.Log(spawned ? $"[QA] 월식의 파편 강제 생성 — {M11EclipseInteractable.ActiveFragmentCell}" : "[QA] 월식의 파편 강제 생성 실패");
+        }
         if (GUILayout.Button("월식 이벤트 전체 초기화"))
         {
             M11EclipseState.DebugResetAll();

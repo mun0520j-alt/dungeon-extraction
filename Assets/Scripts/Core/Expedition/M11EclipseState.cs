@@ -9,6 +9,7 @@ public static class M11EclipseState
     public static bool AltarEnabled { get; private set; }
     public static bool QuestAcceptedThisRun { get; private set; }
     public static bool FragmentAcquiredThisRun { get; private set; }
+    public static bool FragmentSpawnedThisRun => fragmentSpawned;
     public static bool DepartureWarningSuppressed { get; private set; }
     public static bool ShouldWarnBeforeDeparture => AltarEnabled && !DepartureWarningSuppressed;
     private static bool fragmentSpawned;
@@ -51,23 +52,49 @@ public static class M11EclipseState
     }
 
     public static void TrySpawnFragment(Tilemap floor, Tilemap walls, Vector3Int playerCell)
+        => TrySpawnFragment(floor, walls, playerCell, false);
+
+    private static void TrySpawnFragment(Tilemap floor, Tilemap walls, Vector3Int playerCell, bool ignoreProgressConditions)
     {
         int current = ExpeditionSession.CurrentFloor;
-        if (fragmentSpawned || FragmentAcquiredThisRun || !QuestAcceptedThisRun || !DungeonClock.IsNightNow
-            || current < 6 || current > 9 || floor == null) return;
+        if (FragmentAcquiredThisRun || floor == null) return;
+        if (!ignoreProgressConditions
+            && (!QuestAcceptedThisRun || !DungeonClock.IsNightNow || current < 6 || current > 9)) return;
+        // 층 이동 시 이전 씬의 파편 오브젝트는 사라진다. 정적 생성 플래그만 보고 막으면
+        // 다음 층에서 영원히 재생성되지 않으므로 실제 활성 파편이 있을 때만 중복을 막는다.
+        if (fragmentSpawned && M11EclipseInteractable.HasActiveFragment) return;
         var distances = TilePathfinder.FindReachableDistances(playerCell, walls, floor);
         Vector3Int best = playerCell;
         int farthest = -1;
         foreach (var pair in distances)
         {
-            if (pair.Value <= farthest || pair.Key == playerCell || DungeonDoor.IsDoorCell(floor, pair.Key)) continue;
+            if (pair.Value <= farthest || pair.Key == playerCell || IsBlockedFragmentCell(floor, pair.Key)) continue;
             best = pair.Key;
             farthest = pair.Value;
         }
-        if (farthest < 0) return;
+        if (farthest < 0)
+        {
+            Debug.LogWarning($"[M11 Eclipse] F{current} 월식의 파편 배치 가능 칸 없음");
+            return;
+        }
         fragmentSpawned = true;
         M11EclipseInteractable.Spawn(floor, best, fragment: true);
-        Debug.Log($"[M11 Eclipse] 월식의 파편 생성 — F{current} {best}");
+        int roomId = DungeonRoomRegistry.GetRoomId(floor, best);
+        Debug.Log($"[M11 Eclipse] 월식의 파편 생성 — F{current} {best}, Room {roomId}, 거리 {farthest}");
+    }
+
+    private static bool IsBlockedFragmentCell(Tilemap floor, Vector3Int cell)
+    {
+        if (DungeonDoor.IsDoorCell(floor, cell)
+            || DungeonChest.IsCellBlocked(cell)
+            || GroundLootPile.IsCellBlocked(floor, cell)
+            || DungeonStairs.TryGetDebugLabel(cell, out _)) return true;
+
+        EscapeScrollZone zone = EscapeScrollZone.Active;
+        if (zone != null && zone.Floor == floor
+            && Mathf.Abs(cell.x - zone.CenterCell.x) <= 1
+            && Mathf.Abs(cell.y - zone.CenterCell.y) <= 1) return true;
+        return TickManager.Instance != null && TickManager.Instance.IsCellOccupied(cell);
     }
 
     public static void ResolveRun(ExpeditionResult result)
@@ -128,6 +155,19 @@ public static class M11EclipseState
 
         M3MeasurementAutomation.MarkDebugRun();
         Debug.Log("[QA] 월식 이벤트 전체 초기화 — 제단·원정 진행·경고 숨김 설정 제거");
+    }
+
+    public static bool DebugSpawnFragment(Tilemap floor, Tilemap walls, Vector3Int playerCell)
+    {
+        if (floor == null || walls == null) return false;
+        if (M11EclipseInteractable.ActiveFragment != null)
+            Object.Destroy(M11EclipseInteractable.ActiveFragment.gameObject);
+        QuestAcceptedThisRun = true;
+        FragmentAcquiredThisRun = false;
+        fragmentSpawned = false;
+        TrySpawnFragment(floor, walls, playerCell, true);
+        M3MeasurementAutomation.MarkDebugRun();
+        return M11EclipseInteractable.HasActiveFragment;
     }
 #endif
 }
