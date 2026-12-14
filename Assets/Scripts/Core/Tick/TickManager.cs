@@ -125,14 +125,18 @@ public class TickManager : MonoBehaviour
 
     // 던전 진입 시 Player/Enemy 등이 자기 자신을 스케줄에 등록할 때 호출.
     // 같은 액터를 중복 등록하지 않도록 방어 — register/unregister 누수 방지(사용자 피드백 반영).
-    public void RegisterActor(ITurnActor actor)
+    public void RegisterActor(ITurnActor actor, float initialActionTime = 0f)
     {
         if (registeredActors.Exists(entry => entry.Actor == actor))
         {
             Debug.LogWarning($"[TickManager] {actor}는 이미 등록되어 있어서 중복 등록을 무시합니다.");
             return;
         }
-        registeredActors.Add(new ScheduledActor { Actor = actor, NextActionTime = 0f });
+        registeredActors.Add(new ScheduledActor
+        {
+            Actor = actor,
+            NextActionTime = Mathf.Max(0f, initialActionTime)
+        });
     }
 
     // 액터 사망/비활성화/씬 언로드 시 반드시 호출해야 함 — 안 부르면 죽은 액터가 스케줄에 남아

@@ -15,7 +15,7 @@ using UnityEngine.Tilemaps;
 // 등록되는 게 검증에 필요했고, 생각해보니 나중에 스포너가 Instantiate()로 생성해도 OnEnable은
 // 똑같이 자동 호출되니까 self-register가 Player 전용일 이유가 없었음). 스포너가 생기더라도
 // 스포너 쪽에서 등록 코드를 따로 짤 필요 없이 Instantiate만 하면 이 OnEnable이 알아서 처리한다.
-public class EnemyTurnActor : MonoBehaviour, ITurnActor
+public partial class EnemyTurnActor : MonoBehaviour, ITurnActor
 {
     [Header("행동 타입")]
     [Tooltip("이 몹이 자기 턴에 무엇을 할지 결정한다. 종류가 늘어나면 EnemyBehaviorType enum에 추가한다.")]
@@ -30,6 +30,8 @@ public class EnemyTurnActor : MonoBehaviour, ITurnActor
     [Header("이동 연출 (PlayerTurnActor와 동일한 홉 애니메이션, 실시간 기준 — tick과 무관)")]
     [SerializeField] private float hopDuration = 0.12f;
     [SerializeField] private float hopHeight = 0.15f;
+    // 자동 휴식 중 플레이어에게 보이는 몹의 이동 연출 재생 배속 (연출 전용 값, BUG-066).
+    private const float FastForwardHopSpeedMultiplier = 3f;
 
     [Header("시야/추적 (2026-08-28 추가)")]
     [Tooltip("이 몹이 Player를 감지할 수 있는 최대 거리(칸, 원형 반경) — 이 범위 밖이면 시야가 안 막혀도 못 본다.")]
@@ -75,9 +77,14 @@ public class EnemyTurnActor : MonoBehaviour, ITurnActor
     private bool isBoss;
     private int bossPatternStep;
     private bool bossAoePending;
+    private bool bossCrossPending;
     private Vector3Int bossAoeCell;
     private int bossLootSeed;
     private bool isElite;
+    private bool isNightEnemy;
+    // 원정 도중 생성되는 Enemy는 이미 진행된 전역 시간에서 시작해야 한다. 초기 층 생성은 0,
+    // 심야·QA 런타임 생성은 DungeonClock의 현재 Tick을 ConfigureInitialScheduleTime으로 받는다.
+    private float initialScheduleTime;
     private float eliteScrollDropChance;
     [SerializeField, Min(1)] private int bossAoeFinalDamage = 35;
     private GameObject bossTelegraph;
@@ -108,6 +115,7 @@ public class EnemyTurnActor : MonoBehaviour, ITurnActor
                 EliteSpriteOutline.Attach(body, M10DungeonConfig.EliteOutlineColor, M10DungeonConfig.EliteOutlinePixels);
             }
         }
+        ConfigureArcherVisual();
     }
 
     // behaviorType(Idle/Wander)은 "Player를 못 봤을 때의 평소 기본 행동"이고, 추적은 그 위에
@@ -171,11 +179,55 @@ public class EnemyTurnActor : MonoBehaviour, ITurnActor
         healthBar?.SetFill(1f);
     }
 
+    public void ConfigureInitialScheduleTime(float absoluteTime)
+    {
+        initialScheduleTime = Mathf.Max(0f, absoluteTime);
+    }
+
     public void ConfigureBoss(int lootSeed)
     {
         isBoss = true;
         bossLootSeed = lootSeed;
         sightRangeInTiles = 100;
+    }
+
+    public void ConfigureNightEnemy()
+    {
+        isNightEnemy = true;
+        int pct = M11TimeConfig.NightStatPercent;
+        maxHP = Mathf.Max(1, Mathf.RoundToInt(maxHP * pct / 100f));
+        currentHP = maxHP;
+        attackPower = Mathf.Max(1, Mathf.RoundToInt(attackPower * pct / 100f));
+        if (spriteRenderer != null)
+        {
+            spriteRenderer.color = M11TimeConfig.NightTint;
+            EliteSpriteOutline.AttachPulsing(spriteRenderer, M11TimeConfig.NightOutlineColor,
+                M11TimeConfig.NightOutlinePixels, M11TimeConfig.NightOutlinePulseSeconds);
+        }
+        healthBar?.SetFill(1f);
+    }
+
+    private void LateUpdate()
+    {
+        if (spriteRenderer == null) return;
+        bool visible = true;
+        if (DungeonClock.IsNightNow)
+        {
+            PlayerTurnActor player = PlayerTurnActor.Instance;
+            if (player != null && player.FloorTilemap == floorTilemap)
+            {
+                int playerRoom = DungeonRoomRegistry.GetRoomId(floorTilemap, player.CurrentCell);
+                int enemyRoom = DungeonRoomRegistry.GetRoomId(floorTilemap, currentCell);
+                int distance = Mathf.Abs(player.CurrentCell.x - currentCell.x) + Mathf.Abs(player.CurrentCell.y - currentCell.y);
+                visible = playerRoom >= 0 && playerRoom == enemyRoom || distance <= M11TimeConfig.NightRevealRange;
+            }
+        }
+        spriteRenderer.enabled = visible;
+        SetArcherVisible(visible);
+        UpdateArcherAimLine();
+        spriteRenderer.GetComponent<EliteSpriteOutline>()?.SetVisible(visible);
+        healthBar?.SetVisible(visible);
+        if (alertIndicatorObject != null && !visible) alertIndicatorObject.SetActive(false);
     }
 
     private bool TryInitialize()
@@ -244,11 +296,12 @@ public class EnemyTurnActor : MonoBehaviour, ITurnActor
             var host = new GameObject("TickManager(AutoCreated)");
             tickManager = host.AddComponent<TickManager>();
         }
-        tickManager.RegisterActor(this);
+        tickManager.RegisterActor(this, initialScheduleTime);
     }
 
     private void OnDisable()
     {
+        ClearArcherAim();
         if (TickManager.Instance != null)
         {
             TickManager.Instance.UnregisterActor(this);
@@ -276,6 +329,8 @@ public class EnemyTurnActor : MonoBehaviour, ITurnActor
             RunBossTurn();
             return;
         }
+
+        if (RunArcherTurn()) return;
 
         if (pendingRoomAlert)
         {
@@ -349,15 +404,24 @@ public class EnemyTurnActor : MonoBehaviour, ITurnActor
         if (bossAoePending)
         {
             bossAoePending = false;
+            bool cross = bossCrossPending;
+            bossCrossPending = false;
             if (bossTelegraph != null) Destroy(bossTelegraph);
             catalogAnimation?.PlayAttackOnce();
-            BossAoeImpactVfx.Spawn(floorTilemap.GetCellCenterWorld(bossAoeCell));
+            // 예고·피해 판정과 같은 형태를 발동 이펙트에도 전달한다.
+            BossAoeImpactVfx.Spawn(
+                floorTilemap.GetCellCenterWorld(bossAoeCell),
+                cross,
+                M11TimeConfig.OrcCrossRadius);
             var delta = player.CurrentCell - bossAoeCell;
-            if (Mathf.Abs(delta.x) <= 2 && Mathf.Abs(delta.y) <= 2)
-                player.TakeFixedDamage(bossAoeFinalDamage, true);
-            Debug.Log($"[Boss] 광역 발동 — 중심 {bossAoeCell}");
-            bossPatternStep = 0;
-            TickManager.Instance.CompleteTurn(this, TickCost.Attack, "BossAoE");
+            bool hit = cross
+                ? (delta.x == 0 && Mathf.Abs(delta.y) <= M11TimeConfig.OrcCrossRadius)
+                    || (delta.y == 0 && Mathf.Abs(delta.x) <= M11TimeConfig.OrcCrossRadius)
+                : Mathf.Abs(delta.x) <= 2 && Mathf.Abs(delta.y) <= 2;
+            if (hit) player.TakeFixedDamage(cross ? M11TimeConfig.OrcCrossDamage : bossAoeFinalDamage, true);
+            Debug.Log($"[Boss] {(cross ? "십자" : "광역")} 발동 — 중심 {bossAoeCell}");
+            if (cross || !IsOrcBoss) bossPatternStep = 0;
+            TickManager.Instance.CompleteTurn(this, TickCost.Attack, cross ? "BossCross" : "BossAoE");
             return;
         }
 
@@ -371,12 +435,15 @@ public class EnemyTurnActor : MonoBehaviour, ITurnActor
         catalogAnimation?.PlayAttackOnce();
         player.TakeDamage(attackPower, m10Definition?.Id ?? name);
         bossPatternStep++;
-        if (bossPatternStep >= 2)
+        bool scheduleRadial = bossPatternStep == 2;
+        bool scheduleCross = IsOrcBoss && bossPatternStep >= 4;
+        if (scheduleRadial || scheduleCross)
         {
             bossAoePending = true;
-            bossAoeCell = player.CurrentCell;
-            CreateBossTelegraph();
-            Debug.Log($"[Boss] 광역 예고 — 중심 {bossAoeCell}, {M10DungeonConfig.BossAoeTelegraphTicks} Tick 뒤 발동");
+            bossCrossPending = scheduleCross;
+            bossAoeCell = scheduleCross ? currentCell : player.CurrentCell;
+            CreateBossTelegraph(scheduleCross);
+            Debug.Log($"[Boss] {(scheduleCross ? "십자" : "광역")} 예고 — 중심 {bossAoeCell}, {M10DungeonConfig.BossAoeTelegraphTicks} Tick 뒤 발동");
         }
         float? minimumNextActionTime = null;
         if (bossAoePending)
@@ -391,16 +458,19 @@ public class EnemyTurnActor : MonoBehaviour, ITurnActor
             bossAoePending ? "BossSingle+Telegraph" : "BossSingle", minimumNextActionTime);
     }
 
-    private void CreateBossTelegraph()
+    private bool IsOrcBoss => isBoss && ExpeditionSession.CurrentFloor >= M10DungeonConfig.FinalBossFloor;
+
+    private void CreateBossTelegraph(bool cross)
     {
         if (bossTelegraph != null) Destroy(bossTelegraph);
         bossTelegraph = new GameObject("BossAoETelegraph");
         bossTelegraph.transform.position = floorTilemap.GetCellCenterWorld(bossAoeCell);
-        var renderer = bossTelegraph.AddComponent<SpriteRenderer>();
-        renderer.sprite = ProceduralSprite.GetWhiteSpriteCenterPivot();
-        renderer.color = new Color(1f, 0.1f, 0.05f, 0.28f);
-        renderer.sortingOrder = 4;
-        bossTelegraph.transform.localScale = new Vector3(5f, 5f, 1f);
+        if (cross)
+        {
+            CreateTelegraphBar("Horizontal", new Vector3(M11TimeConfig.OrcCrossRadius * 2 + 1, 1f, 1f));
+            CreateTelegraphBar("Vertical", new Vector3(1f, M11TimeConfig.OrcCrossRadius * 2 + 1, 1f));
+        }
+        else CreateTelegraphBar("Area", new Vector3(5f, 5f, 1f));
 
         var labelObject = new GameObject("TelegraphTickLabel");
         labelObject.transform.SetParent(bossTelegraph.transform, false);
@@ -414,6 +484,17 @@ public class EnemyTurnActor : MonoBehaviour, ITurnActor
         label.fontSize = 48;
         label.color = Color.white;
         labelObject.GetComponent<MeshRenderer>().sortingOrder = 5;
+    }
+
+    private void CreateTelegraphBar(string nameSuffix, Vector3 scale)
+    {
+        var bar = new GameObject($"Telegraph_{nameSuffix}", typeof(SpriteRenderer));
+        bar.transform.SetParent(bossTelegraph.transform, false);
+        bar.transform.localScale = scale;
+        SpriteRenderer renderer = bar.GetComponent<SpriteRenderer>();
+        renderer.sprite = ProceduralSprite.GetWhiteSpriteCenterPivot();
+        renderer.color = bossCrossPending ? new Color(1f, 0.48f, 0.05f, 0.34f) : new Color(1f, 0.1f, 0.05f, 0.28f);
+        renderer.sortingOrder = 4;
     }
 
     private void AlertSameRoom(Vector3Int playerCell)
@@ -600,10 +681,18 @@ public class EnemyTurnActor : MonoBehaviour, ITurnActor
         currentCell = targetCell;
         CompleteMyTurn();
 
+        // BUG-066·067: 논리 이동은 이미 확정됐지만 같은 몹의 다음 턴은 이 연출 종료를 기다린다.
+        // 보이지 않는 이동은 항상 생략하고, Player 차례 전에 이 몹이 또 행동할 중간 홉만
+        // 빠르게 재생한다. 마지막 보이는 홉은 정상 속도로 남겨 최종 위치 이동을 읽을 수 있게 한다.
+        bool visible = IsVisibleToPlayer();
+        bool intermediateHop = WillActAgainBeforePlayer();
         float t = 0f;
         while (t < hopDuration)
         {
-            t += Time.deltaTime;
+            bool resting = PlayerTurnActor.Instance != null && PlayerTurnActor.Instance.IsAutoResting;
+            if (!visible) break;
+            bool fastForward = resting || intermediateHop;
+            t += Time.deltaTime * (fastForward ? FastForwardHopSpeedMultiplier : 1f);
             float p = Mathf.Clamp01(t / hopDuration);
             Vector3 flatPos = Vector3.Lerp(startPos, endPos, p);
             float hopOffset = Mathf.Sin(p * Mathf.PI) * hopHeight;
@@ -620,6 +709,14 @@ public class EnemyTurnActor : MonoBehaviour, ITurnActor
             turnPendingDuringAnimation = false;
             OnTurnStart();
         }
+    }
+
+    private bool WillActAgainBeforePlayer()
+    {
+        TickManager manager = TickManager.Instance;
+        PlayerTurnActor player = PlayerTurnActor.Instance;
+        if (manager == null || player == null) return false;
+        return manager.GetActorNextActionTime(this) < manager.GetActorNextActionTime(player);
     }
 
     // Idle이든 Wander(이동 성공/실패 불문)든, 지금은 전부 같은 비용(TickCost.PerTileMove)을
@@ -662,14 +759,20 @@ public class EnemyTurnActor : MonoBehaviour, ITurnActor
 
         if (currentHP <= 0)
         {
-            M10RunProgression.RecordEnemyDefeated(m10Definition);
+            ClearArcherAim();
+            M10RunProgression.RecordEnemyDefeated(m10Definition,
+                isNightEnemy ? M11TimeConfig.NightXpPercent / 100f : 1f);
+            ExpeditionRunRecord.RecordEnemyDefeated(isElite);
             if (isBoss)
             {
                 if (bossTelegraph != null) Destroy(bossTelegraph);
                 ExpeditionRunRecord.RecordBossDefeated();
                 DropBossLoot();
+                if (ExpeditionSession.CurrentFloor == M10DungeonConfig.FirstBossFloor)
+                    M11EclipseState.OnMimicDefeated(floorTilemap, currentCell);
             }
             else if (isElite) DropEliteScroll();
+            if (isNightEnemy) DropNightLoot();
             DropPotion();
             M3MeasurementAutomation.RecordEnemyKill();
             if (TickManager.Instance != null)
@@ -685,13 +788,28 @@ public class EnemyTurnActor : MonoBehaviour, ITurnActor
         if (m10Definition == null || m10Definition.PotionDropChance <= 0f) return;
         int seed = currentCell.x * 92837111 ^ currentCell.y * 689287499 ^ ExpeditionSession.CurrentFloor * 19349663;
         var rng = new System.Random(seed);
-        if (rng.NextDouble() >= m10Definition.PotionDropChance) return;
+        float chance = m10Definition.PotionDropChance * (isNightEnemy ? M11TimeConfig.NightPotionDropPercent / 100f : 1f);
+        if (rng.NextDouble() >= chance) return;
         string itemId = m10Definition.IsElite || string.Equals(m10Definition.Tier, "boss", System.StringComparison.OrdinalIgnoreCase)
             ? (ExpeditionSession.CurrentFloor >= 8 ? "potion_large" : "potion_medium") : "potion_small";
         LootItemData definition = LootItemDatabase.FindById(itemId);
         if (definition == null) return;
         GroundLootPile.TryAddOrCreate(floorTilemap, currentCell,
             new LootItemInstance(definition, foundInRaid: true), out _, "포션 전리품");
+    }
+
+    private void DropNightLoot()
+    {
+        int seed = currentCell.x * 19349663 ^ currentCell.y * 83492791 ^ ExpeditionSession.CurrentFloor * 297121507;
+        var rng = new System.Random(seed);
+        int count = M11TimeConfig.RollNightDropCount(rng);
+        var drops = new System.Collections.Generic.List<LootItemInstance>();
+        for (int i = 0; i < count; i++)
+        {
+            LootItemData definition = LootItemDatabase.Roll(ExpeditionSession.CurrentFloor, rng);
+            if (definition != null) drops.Add(new LootItemInstance(definition, foundInRaid: true));
+        }
+        if (drops.Count > 0) GroundLootPile.Create(floorTilemap, currentCell, drops, "심야 전리품");
     }
 
     private void DropEliteScroll()

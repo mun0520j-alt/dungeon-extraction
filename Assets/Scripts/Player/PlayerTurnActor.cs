@@ -152,6 +152,8 @@ public class PlayerTurnActor : MonoBehaviour, ITurnActor
     private bool queuedWaitInput;
     private bool resultResolutionInputLocked;
     private bool autoRestActive;
+    // 자동 휴식(Space 길게) 중인지. Enemy가 휴식 중 이동 연출을 생략·가속하는 데 쓴다 (BUG-066).
+    public bool IsAutoResting => autoRestActive;
     private bool spaceHoldActivated;
     private float spacePressedAt;
     private int consecutiveWaitTicks;
@@ -322,6 +324,19 @@ public class PlayerTurnActor : MonoBehaviour, ITurnActor
         }
 
         if (PauseMenuController.BlocksWorldInput) return;
+
+        // 탈출 완료 Tick에서는 다음 입력보다 결과 판정을 먼저 실행한다. Player.Update가
+        // DungeonStairs.Update보다 먼저 도는 프레임에 Space 홀드 입력이 한 번 더 소비되던
+        // 경계값 결함을 막는다 (2026-12-01).
+        if (isMyTurn && !isAnimating
+            && (DungeonStairs.TryResolveCompletedExtraction(this)
+                || EscapeScrollZone.TryResolveCompleted(this)))
+        {
+            queuedWaitInput = false;
+            CancelAutoRest(true);
+            ClearQueuedAutoPath();
+            return;
+        }
 
         bool worldInputBlocked = InventoryPanel.IsOpen || GroundLoot.IsSelectionOpen || Input.GetKeyDown(KeyCode.I);
         HandleSpaceInput(worldInputBlocked);
@@ -627,21 +642,21 @@ public class PlayerTurnActor : MonoBehaviour, ITurnActor
 
     // Enemy.TryTraceTowards()가 인접해서 공격할 때 호출한다. HP가 0 이하가 되면 즉시 죽이지 않고 isDead만 세팅 —
     // 실제 씬 전환은 Update()에서 한 프레임 늦게 처리한다(위 Update() 주석 참고, 호출 스택 분리 목적).
-    public void TakeDamage(int incomingAttackPower, string attackerName = "적")
+    public void TakeDamage(int incomingAttackPower, string attackerName = "적", string combatLogLabel = null)
     {
         if (isDead) return;
 
         int damage = CombatDamage.Calculate(incomingAttackPower, EffectiveDefensePower);
-        ApplyDamage(damage, attackerName, false);
+        ApplyDamage(damage, attackerName, false, combatLogLabel);
     }
 
     public void TakeFixedDamage(int damage, bool bossAoe = false)
     {
         if (isDead) return;
-        ApplyDamage(Mathf.Max(1, damage), bossAoe ? "광역 공격" : "고정 피해", bossAoe);
+        ApplyDamage(Mathf.Max(1, damage), bossAoe ? "광역 공격" : "고정 피해", bossAoe, null);
     }
 
-    private void ApplyDamage(int damage, string source, bool bossAoe)
+    private void ApplyDamage(int damage, string source, bool bossAoe, string combatLogLabel)
     {
         int before = currentHP;
         currentHP = Mathf.Max(0, currentHP - damage);
@@ -653,7 +668,11 @@ public class PlayerTurnActor : MonoBehaviour, ITurnActor
         healthViewDirty = true;
         CombatFeedback.ShowDamage(transform.position, appliedDamage, true, bossAoe);
         if (appliedDamage > 0)
-            CombatFeedback.AddLine(bossAoe ? $"광역 공격! {appliedDamage} 피해" : $"{source}에게 {appliedDamage} 피해를 받음");
+            CombatFeedback.AddLine(bossAoe
+                ? $"광역 공격! {appliedDamage} 피해"
+                : !string.IsNullOrEmpty(combatLogLabel)
+                    ? $"{combatLogLabel} -{appliedDamage}"
+                    : $"{source}에게 {appliedDamage} 피해를 받음");
 
         // [2026-09-04 신규] 맞는 순간 시각 피드백 — EnemyTurnActor.TakeDamage와 동일한 방식
         // (HitImpactVfx.cs 참고). Player는 죽어도 Update()에서 한 프레임 뒤에 씬 전환이라 이

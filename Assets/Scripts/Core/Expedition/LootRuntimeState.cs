@@ -31,17 +31,24 @@ public static partial class LootRuntimeState
     public static int Gold { get; private set; }
     public static int BagCapacity => runBagGrid.Width * runBagGrid.Height;
     public static string LastFailureReason { get; private set; }
+    public static string TradingMerchantId { get; private set; } = M11MerchantDatabase.Armor;
     public static event Action Changed;
     public static IReadOnlyList<InsuranceReturn> InsuranceReturns => insuranceReturns;
     public static IEnumerable<string> InsuredThisRunIds => insuredThisRun;
     public static string GetInsuredItemId(string instanceId) => insuredItemIds.TryGetValue(instanceId, out string itemId) ? itemId : null;
     public static float EffectiveInsuranceReturnRate => Mathf.Clamp01(M7EconomyConfig.InsuranceReturnRate
-        + (QuestRuntimeState.ReputationLevel - 1) * M8EconomyConfig.InsuranceBonusPerLevel);
+        + (QuestRuntimeState.GetReputationLevel(M11MerchantDatabase.Armor) - 1) * M8EconomyConfig.InsuranceBonusPerLevel);
     public static int GetSellPrice(LootItemData item) => item == null ? 0 : Mathf.Max(0,
-        Mathf.RoundToInt(item.SellPrice * (1f + (QuestRuntimeState.ReputationLevel - 1) * M8EconomyConfig.SellBonusPerLevel)));
+        Mathf.RoundToInt(item.SellPrice * M11MerchantDatabase.SellMultiplier(TradingMerchantId, item)
+            * (1f + (QuestRuntimeState.GetReputationLevel(TradingMerchantId) - 1) * M8EconomyConfig.SellBonusPerLevel)));
     public static int GetPurchasePrice(LootItemData item) => item == null ? 0 : Mathf.Max(0,
         Mathf.RoundToInt(item.SellPrice * M7EconomyConfig.PurchasePriceMultiplier
-            * (1f - (QuestRuntimeState.ReputationLevel - 1) * M8EconomyConfig.BuyDiscountPerLevel)));
+            * (1f - (QuestRuntimeState.GetReputationLevel(TradingMerchantId) - 1) * M8EconomyConfig.BuyDiscountPerLevel)));
+
+    public static void SetTradingMerchant(string merchantId)
+    {
+        if (M11MerchantDatabase.Find(merchantId) != null) TradingMerchantId = merchantId;
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetRuntimeState()
@@ -55,6 +62,7 @@ public static partial class LootRuntimeState
         EquippedBagCapacityBonus = 0;
         HasBasicLoadout = false;
         Gold = 0;
+        TradingMerchantId = M11MerchantDatabase.Armor;
         LastFailureReason = null;
         Changed = null;
         insuranceSelection.Clear();
@@ -65,10 +73,12 @@ public static partial class LootRuntimeState
         ResetM9Storage();
         ResetM9Trade();
         ResetM10ScrollShop();
+        ResetM11Protection();
     }
 
     public static void BeginNewRun()
     {
+        GrantStartingPotions();
         if (HasBasicLoadout) return;
         HasBasicLoadout = true;
         Debug.Log("[Loadout] 장비가 없어 기본 검·방패·갑옷을 무료 지급했습니다.");
@@ -77,7 +87,7 @@ public static partial class LootRuntimeState
     public static bool TryAddToRunBag(LootItemInstance item)
     {
         if (item == null) return Fail("공간 부족");
-        if (ExpeditionSession.IsActive && RunNestedCountAfterTakingToRunBag(item) > M9StashConfig.RunNestedItemLimit)
+        if (ExpeditionSession.IsActive && RunNestedCountAfterTakingToRunBag(item) + 1 > M11PouchConfig.CarryLimit)
             return Fail(RunNestedLimitReason);
         if (!runBagGrid.TryAutoPlace(item, out _)) return Fail("공간 부족");
         runBag.Add(item);
@@ -91,7 +101,7 @@ public static partial class LootRuntimeState
     public static bool TryAddToRunBagAt(LootItemInstance item, int x, int y, bool rotated)
     {
         if (item == null) return Fail("공간 부족");
-        if (ExpeditionSession.IsActive && RunNestedCountAfterTakingToRunBag(item) > M9StashConfig.RunNestedItemLimit)
+        if (ExpeditionSession.IsActive && RunNestedCountAfterTakingToRunBag(item) + 1 > M11PouchConfig.CarryLimit)
             return Fail(RunNestedLimitReason);
         if (!runBagGrid.TryPlace(item, x, y, rotated)) return Fail("그 자리에 놓을 수 없습니다.");
         runBag.Add(item);
@@ -125,11 +135,13 @@ public static partial class LootRuntimeState
 
     public static bool TryEquipFromBag(string instanceId)
     {
-        var item = runBag.Find(candidate => candidate.InstanceId == instanceId);
+        var item = FindCarriedByInstanceId(instanceId);
         if (item?.Definition == null) return Fail("장착할 아이템을 찾을 수 없습니다.");
         if (item.Definition.Type == LootItemType.Junk || item.Definition.Type == LootItemType.Consumable) return Fail("이 아이템은 장착할 수 없습니다.");
         if (item.Definition.Type == LootItemType.Bag) return TryEquipBagFromRunBag(item);
-        LootGridPlacement original = runBagGrid.Find(instanceId);
+        LootItemInstance sourceParent = FindRunParentBag(instanceId);
+        LootGridModel sourceGrid = sourceParent?.BagGrid ?? runBagGrid;
+        LootGridPlacement original = sourceGrid.Find(instanceId);
         if (original == null) return Fail("가방 배치 정보를 찾을 수 없습니다.");
         int originalX = original.X;
         int originalY = original.Y;
@@ -144,15 +156,16 @@ public static partial class LootRuntimeState
             LootItemData basicDefinition = LootItemDatabase.FindById(basicId);
             if (basicDefinition != null) previousForBag = new LootItemInstance(basicDefinition);
         }
-        runBagGrid.Remove(instanceId, out _);
-        runBag.Remove(item);
-        if (previousForBag != null && !runBagGrid.TryAutoPlace(previousForBag, out _))
+        sourceGrid.Remove(instanceId, out _);
+        bool sourceWasRoot = sourceParent == null;
+        if (sourceWasRoot) runBag.Remove(item);
+        if (previousForBag != null && !sourceGrid.TryAutoPlace(previousForBag, out _))
         {
-            runBag.Add(item);
-            runBagGrid.TryPlace(item, originalX, originalY, originalRotated);
+            if (sourceWasRoot) runBag.Add(item);
+            sourceGrid.TryPlace(item, originalX, originalY, originalRotated);
             return Fail("공간 부족");
         }
-        if (previousForBag != null) runBag.Add(previousForBag);
+        if (previousForBag != null && sourceWasRoot) runBag.Add(previousForBag);
         if (replacingBasic && previousForBag != null) unequippedBasicSlots.Add(item.Definition.Type);
         equippedLoot[item.Definition.Type] = item;
         RefreshBagCapacity();
@@ -237,7 +250,7 @@ public static partial class LootRuntimeState
             return Fail("새 가방에 현재 아이템을 모두 넣을 공간이 없습니다.");
         var candidateRoots = new List<LootItemInstance>();
         foreach (LootGridPlacement placed in candidateBagGrid.Placements) candidateRoots.Add(placed.Item);
-        if (CountNestedItems(candidateRoots) > M9StashConfig.RunNestedItemLimit)
+        if (candidateRoots.Count + CountNestedItems(candidateRoots) > M11PouchConfig.CarryLimit)
             return Fail("새 가방의 하위 가방 내용물이 많아 장착할 수 없습니다. " + RunNestedLimitReason);
 
         LootGridModel candidateSource = CloneGridExcept(sourceGrid, newBag.InstanceId);
@@ -444,7 +457,7 @@ public static partial class LootRuntimeState
 
     public static bool TryEquipFromStash(string instanceId)
     {
-        var item = stash.Find(candidate => candidate.InstanceId == instanceId);
+        var item = FindStoredItemRecursive(instanceId);
         if (item?.Definition == null) return Fail("장착할 아이템을 찾을 수 없습니다.");
         if (item.Definition.Type == LootItemType.Junk || item.Definition.Type == LootItemType.Consumable) return Fail("이 아이템은 장착할 수 없습니다.");
         if (item.Definition.Type == LootItemType.Bag)
@@ -453,9 +466,21 @@ public static partial class LootRuntimeState
                 currentBag.SetBagGrid(runBagGrid);
             else MoveAllRunBagItemsToStash();
         }
-        stash.Remove(item);
-        stashGrid?.Remove(item.InstanceId, out _);
-        if (equippedLoot.TryGetValue(item.Definition.Type, out var previous) && previous != null) StoreIncomingItem(previous);
+        LootItemInstance sourceParent = FindParentBag(instanceId);
+        LootGridModel sourceGrid = sourceParent?.BagGrid ?? stashGrid;
+        LootGridPlacement original = sourceGrid?.Find(instanceId);
+        if (original == null) return Fail("Stash 배치 정보를 찾을 수 없습니다.");
+        if (equippedLoot.TryGetValue(item.Definition.Type, out var previous) && previous != null
+            && !sourceGrid.CanPlace(previous, original.X, original.Y, original.Rotated)
+            && !HasFreeSpace(sourceGrid, previous)) return Fail("기존 장비를 돌려놓을 공간이 부족합니다.");
+        sourceGrid.Remove(item.InstanceId, out _);
+        bool sourceWasRoot = sourceParent == null;
+        if (sourceWasRoot) stash.Remove(item);
+        if (previous != null)
+        {
+            if (!sourceGrid.TryPlace(previous, original.X, original.Y, original.Rotated)) sourceGrid.TryAutoPlace(previous, out _);
+            if (sourceWasRoot) stash.Add(previous);
+        }
         equippedLoot[item.Definition.Type] = item;
         unequippedBasicSlots.Remove(item.Definition.Type);
         RefreshBagCapacity();
@@ -467,7 +492,7 @@ public static partial class LootRuntimeState
 
     public static bool TryEquipFromBaseCampBag(string instanceId)
     {
-        var item = runBag.Find(candidate => candidate.InstanceId == instanceId);
+        var item = FindCarriedByInstanceId(instanceId);
         if (item?.Definition == null) return Fail("장착할 아이템을 찾을 수 없습니다.");
         if (item.Definition.Type == LootItemType.Junk || item.Definition.Type == LootItemType.Consumable) return Fail("이 아이템은 장착할 수 없습니다.");
         if (item.Definition.Type == LootItemType.Bag)
@@ -479,10 +504,21 @@ public static partial class LootRuntimeState
         }
         else
         {
-            runBagGrid.Remove(instanceId, out _);
-            runBag.Remove(item);
+            LootItemInstance sourceParent = FindRunParentBag(instanceId);
+            LootGridModel sourceGrid = sourceParent?.BagGrid ?? runBagGrid;
+            LootGridPlacement original = sourceGrid.Find(instanceId);
+            if (original == null) return Fail("가방 배치 정보를 찾을 수 없습니다.");
+            if (equippedLoot.TryGetValue(item.Definition.Type, out var previous) && previous != null
+                && !HasFreeSpace(sourceGrid, previous)) return Fail("기존 장비를 돌려놓을 공간이 부족합니다.");
+            sourceGrid.Remove(instanceId, out _);
+            bool sourceWasRoot = sourceParent == null;
+            if (sourceWasRoot) runBag.Remove(item);
+            if (previous != null)
+            {
+                sourceGrid.TryAutoPlace(previous, out _);
+                if (sourceWasRoot) runBag.Add(previous);
+            }
         }
-        if (equippedLoot.TryGetValue(item.Definition.Type, out var previous) && previous != null) StoreIncomingItem(previous);
         equippedLoot[item.Definition.Type] = item;
         unequippedBasicSlots.Remove(item.Definition.Type);
         RefreshBagCapacity();
@@ -573,6 +609,7 @@ public static partial class LootRuntimeState
     public static bool IsMerchantPurchaseItem(LootItemData definition)
     {
         if (definition == null || definition.Id.StartsWith("basic_", StringComparison.Ordinal)) return false;
+        if (!M11MerchantDatabase.IsPurchaseItemFor(TradingMerchantId, definition)) return false;
         if (definition.Id == "escape_scroll") return IsEscapeScrollShopUnlocked;
         if (M10ProgressionDatabase.Potion(definition.Id) != null) return true;
         if (definition.Type == LootItemType.Bag)
@@ -609,6 +646,7 @@ public static partial class LootRuntimeState
         ResolveCurrentInsurance(result, ExpeditionSession.CurrentFloor);
         // 결정 11: 엘리트 드롭(원정 한정) 아이템만 사라진다. 퀘스트 보상 스크롤은 일반 아이템으로 남는다.
         PurgeExpeditionScrolls(runBagGrid);
+        EndM11Run();
         runBag.RemoveAll(item => item != null && item.IsExpeditionBound);
         if (result == ExpeditionResult.Escaped) return;
         runBag.Clear();

@@ -70,6 +70,24 @@ public sealed partial class ExpeditionDebugCommands
             if (GUILayout.Button("지정 몹 소환", GUILayout.Width(100f))) SpawnDebugEnemy(qaEnemyIdInput);
             GUILayout.EndHorizontal();
             DrawElapsedTickControls();
+            GUILayout.Label("M11 시간 경계");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("황혼 직전 1439")) SetElapsedTicks(1439f);
+            if (GUILayout.Button("황혼 시작 1440")) SetElapsedTicks(1440f);
+            if (GUILayout.Button("황혼 중간 1620")) SetElapsedTicks(1620f);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("심야 직전 1799")) SetElapsedTicks(1799f);
+            if (GUILayout.Button("심야 시작 1800")) SetElapsedTicks(1800f);
+            if (GUILayout.Button("7층 폐쇄 직전 2219")) SetElapsedTicks(2219f);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("완료 퀘스트 10")) QuestRuntimeState.DebugSetCompletedQuestCount(10);
+            if (GUILayout.Button("완료 퀘스트 30")) QuestRuntimeState.DebugSetCompletedQuestCount(30);
+            if (GUILayout.Button("현재 층 지도 공개")) MinimapController.DebugRevealCurrentFloor();
+            if (GUILayout.Button("월식 제단 해금")) M11EclipseState.DebugUnlockAltar(false);
+            if (GUILayout.Button("월식 제단 ON")) M11EclipseState.DebugUnlockAltar(true);
+            GUILayout.EndHorizontal();
             GUILayout.Label($"레벨 Lv.{M10RunProgression.Level} · XP {M10RunProgression.Experience}/{M10RunProgression.NextLevelXP}");
             GUILayout.Label("최근 경험치");
             if (M10RunProgression.RecentExperienceEvents.Count == 0) GUILayout.Label("  기록 없음");
@@ -89,6 +107,35 @@ public sealed partial class ExpeditionDebugCommands
                 : "포션 회복: 없음");
         }
         DrawScrollShopControls();
+        GUILayout.Label("M11 월식 QA");
+        GUILayout.Label($"제단: {(M11EclipseState.AltarUnlocked ? (M11EclipseState.AltarEnabled ? "해금·ON" : "해금·OFF") : "미해금")}"
+            + $" · 퀘스트: {(M11EclipseState.QuestAcceptedThisRun ? "수락" : "미수락")}"
+            + $" · 파편: {(M11EclipseState.FragmentAcquiredThisRun ? "획득" : M11EclipseInteractable.HasActiveFragment ? $"생성 {M11EclipseInteractable.ActiveFragmentCell}" : "미생성")}");
+        if (inDungeon && GUILayout.Button("현재 층 최원거리 파편 강제 생성"))
+        {
+            PlayerTurnActor actor = PlayerTurnActor.Instance;
+            bool spawned = actor != null && M11EclipseState.DebugSpawnFragment(
+                actor.FloorTilemap, actor.WallsTilemap, actor.CurrentCell);
+            Debug.Log(spawned ? $"[QA] 월식의 파편 강제 생성 — {M11EclipseInteractable.ActiveFragmentCell}" : "[QA] 월식의 파편 강제 생성 실패");
+        }
+        if (GUILayout.Button("월식 이벤트 전체 초기화"))
+        {
+            M11EclipseState.DebugResetAll();
+            M5SaveService.SaveNow();
+        }
+        GUILayout.Label("M11 상인·퀘스트 QA");
+        GUILayout.BeginHorizontal();
+        foreach (M11MerchantDefinition merchant in M11MerchantDatabase.All)
+        {
+            string id = merchant.Id;
+            if (GUILayout.Button($"{merchant.Name} Lv3"))
+                QuestRuntimeState.DebugSetMerchantReputation(id, 300, 3);
+        }
+        GUILayout.EndHorizontal();
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("현재 퀘스트 즉시 완료")) QuestRuntimeState.DebugCompleteActiveObjective();
+        if (GUILayout.Button("퀘스트 전체 초기화")) QuestRuntimeState.DebugResetAll();
+        GUILayout.EndHorizontal();
     }
 
     // 던전 경과 시간: 현재 값 표시 + 바로 쓰는 버튼(MIA 경계 직전, +10/+100) + 직접 입력

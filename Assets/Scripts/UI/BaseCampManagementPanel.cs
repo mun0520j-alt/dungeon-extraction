@@ -13,7 +13,7 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
     public static bool IsSellMode => activeInstance != null && activeInstance.merchantMode == MerchantMode.Sell;
     private static BaseCampManagementPanel activeInstance;
     private enum SortMode { Acquired, RarityHigh, RarityLow, Type }
-    private enum MerchantMode { Sell, Buy, Quest }
+    private enum MerchantMode { Sell, Buy, Quest, Insurance }
     private enum FoundInRaidFilter { All, FoundOnly, NotFound }
     private SortMode sortMode;
     private MerchantMode merchantMode;
@@ -26,6 +26,7 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
     private string pendingUniqueSale;
     private bool pendingLevelUp;
     private bool pendingInsuredBasketSale;
+    private string selectedMerchantId = M11MerchantDatabase.Armor;
     private GUIStyle foundInRaidStarStyle;
     private GUIStyle itemRichTextStyle;
 
@@ -48,7 +49,18 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
     private void DrawInsuranceArea(Rect area)
     {
         GUILayout.BeginArea(area, GUI.skin.box);
-        DrawInsurancePanel();
+        GUILayout.Label("원정 설정");
+        if (M11EclipseState.AltarUnlocked)
+        {
+            GUILayout.Label("월식의 제단");
+            if (GUILayout.Button(M11EclipseState.AltarEnabled ? "활성 — 끄기" : "비활성 — 켜기"))
+            {
+                notice = M11EclipseState.ToggleAltar() ? "다음 원정 시간 상태가 변경되었습니다." : "제단이 해금되지 않았습니다.";
+                M5SaveService.SaveNow();
+            }
+            if (M11EclipseState.AltarEnabled) GUILayout.Label("경고: 다음 원정은 처음부터 심야입니다.");
+        }
+        else GUILayout.Label("월식의 제단: 미해금");
         if (!string.IsNullOrEmpty(notice)) GUILayout.Label(notice);
         GUILayout.EndArea();
     }
@@ -57,12 +69,30 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
     {
         GUILayout.BeginArea(area, GUI.skin.box);
         GUILayout.Label($"상인   Gold {LootRuntimeState.Gold}");
+        string previousMerchant = selectedMerchantId;
+        GUILayout.BeginHorizontal();
+        foreach (M11MerchantDefinition merchant in M11MerchantDatabase.All)
+        {
+            if (GUILayout.Toggle(selectedMerchantId == merchant.Id, merchant.Name, GUI.skin.button))
+                selectedMerchantId = merchant.Id;
+        }
+        GUILayout.EndHorizontal();
+        if (merchantMode == MerchantMode.Insurance && selectedMerchantId != M11MerchantDatabase.Armor)
+            merchantMode = MerchantMode.Sell;
+        LootRuntimeState.SetTradingMerchant(selectedMerchantId);
         MerchantMode previousMode = merchantMode;
         GUILayout.BeginHorizontal();
         if (GUILayout.Toggle(merchantMode == MerchantMode.Sell, "판매", GUI.skin.button)) merchantMode = MerchantMode.Sell;
         if (GUILayout.Toggle(merchantMode == MerchantMode.Buy, "구매", GUI.skin.button)) merchantMode = MerchantMode.Buy;
         if (GUILayout.Toggle(merchantMode == MerchantMode.Quest, "퀘스트", GUI.skin.button)) merchantMode = MerchantMode.Quest;
+        if (selectedMerchantId == M11MerchantDatabase.Armor)
+        {
+            int ready = LootRuntimeState.InsuranceReturns.Count(entry => entry.Revealed);
+            string label = ready > 0 ? $"보험 ({ready})" : "보험";
+            if (GUILayout.Toggle(merchantMode == MerchantMode.Insurance, label, GUI.skin.button)) merchantMode = MerchantMode.Insurance;
+        }
         GUILayout.EndHorizontal();
+        if (previousMerchant != selectedMerchantId || previousMode != merchantMode) merchantScroll = Vector2.zero;
         if (previousMode == MerchantMode.Sell && merchantMode != MerchantMode.Sell)
         {
             LootRuntimeState.CancelSaleBasket();
@@ -96,7 +126,8 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
             DrawEscapeScrollShopStatus();
             foreach (LootItemData item in LootItemDatabase.Items.Where(LootRuntimeState.IsMerchantPurchaseItem)) DrawPurchaseItem(item);
         }
-        else DrawQuestPanel();
+        else if (merchantMode == MerchantMode.Quest) DrawQuestPanel();
+        else DrawInsurancePanel();
         GUILayout.EndScrollView();
 
         DrawUniqueSaleConfirmation();
@@ -259,19 +290,24 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
 
     private void DrawQuestPanel()
     {
-        GUILayout.Label($"우호도 Lv.{QuestRuntimeState.ReputationLevel}  {QuestRuntimeState.Reputation}점");
-        int levelBonus = QuestRuntimeState.ReputationLevel - 1;
+        M11MerchantDefinition merchant = M11MerchantDatabase.Find(selectedMerchantId);
+        int reputation = QuestRuntimeState.GetReputation(selectedMerchantId);
+        int reputationLevel = QuestRuntimeState.GetReputationLevel(selectedMerchantId);
+        GUILayout.Label($"{merchant?.Name ?? selectedMerchantId} 우호도 Lv.{reputationLevel}  {reputation}점");
+        GUILayout.Label($"전체 완료 {QuestRuntimeState.CountCoreCompleted()}/40");
+        int levelBonus = reputationLevel - 1;
         GUILayout.Label($"판매 +{Mathf.RoundToInt(levelBonus * M8EconomyConfig.SellBonusPerLevel * 100f)}% / "
             + $"구매 -{Mathf.RoundToInt(levelBonus * M8EconomyConfig.BuyDiscountPerLevel * 100f)}% / "
             + $"보험 반환 +{Mathf.RoundToInt(levelBonus * M8EconomyConfig.InsuranceBonusPerLevel * 100f)}%");
-        if (QuestRuntimeState.CanLevelUp && GUILayout.Button($"우호도 레벨업 ({QuestRuntimeState.NextLevelGoldCost}G)")) pendingLevelUp = true;
+        if (QuestRuntimeState.CanLevelUpMerchant(selectedMerchantId)
+            && GUILayout.Button($"우호도 레벨업 ({QuestRuntimeState.NextLevelGoldCostFor(selectedMerchantId)}G)")) pendingLevelUp = true;
         if (pendingLevelUp)
         {
-            GUILayout.Label($"{QuestRuntimeState.NextLevelGoldCost} Gold를 지불하고 레벨업할까요?");
+            GUILayout.Label($"{QuestRuntimeState.NextLevelGoldCostFor(selectedMerchantId)} Gold를 지불하고 레벨업할까요?");
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("확정"))
             {
-                notice = QuestRuntimeState.TryLevelUp() ? "우호도 레벨 상승" : LootRuntimeState.LastFailureReason;
+                notice = QuestRuntimeState.TryLevelUpMerchant(selectedMerchantId) ? "우호도 레벨 상승" : LootRuntimeState.LastFailureReason;
                 pendingLevelUp = false;
             }
             if (GUILayout.Button("취소")) pendingLevelUp = false;
@@ -300,24 +336,42 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
         GUILayout.EndHorizontal();
 #endif
 
-        QuestDefinition active = QuestRuntimeState.ActiveQuest;
-        if (active == null)
+        GUILayout.Space(8);
+        GUILayout.Label($"전체 진행 중 ({QuestRuntimeState.ActiveQuests.Count}/5)");
+        foreach (QuestRuntimeState.ActiveQuestState summary in QuestRuntimeState.ActiveQuests.Take(5))
+        {
+            QuestDefinition definition = QuestDefinitionDatabase.Find(summary.QuestId);
+            if (definition != null) GUILayout.Label($"• {M11MerchantDatabase.Find(definition.MerchantId)?.Name}: {definition.Title}{(summary.ObjectiveReady ? " [완료]" : "")}");
+        }
+
+        QuestRuntimeState.ActiveQuestState merchantActive = QuestRuntimeState.ActiveForMerchant(selectedMerchantId);
+        QuestRuntimeState.ActiveQuestState pouchActive = selectedMerchantId == M11MerchantDatabase.Supply ? QuestRuntimeState.ActivePouchQuest : null;
+        QuestDefinition[] available = QuestDefinitionDatabase.All
+            .Where(quest => quest.MerchantId == selectedMerchantId).Where(QuestRuntimeState.CanAccept).ToArray();
+        if (available.Length > 0)
         {
             GUILayout.Label("수락 가능한 퀘스트");
-            foreach (QuestDefinition quest in QuestDefinitionDatabase.All.Where(QuestRuntimeState.CanAccept))
+            foreach (QuestDefinition quest in available)
             {
                 GUILayout.BeginHorizontal();
                 GUILayout.Label($"{quest.Title}\n{quest.Description}");
                 if (GUILayout.Button("수락", GUILayout.Width(55))) QuestRuntimeState.TryAccept(quest.Id);
                 GUILayout.EndHorizontal();
             }
-            return;
         }
+        if (merchantActive != null) DrawActiveQuest(merchantActive);
+        if (pouchActive != null && pouchActive != merchantActive) DrawActiveQuest(pouchActive);
+    }
 
+    private void DrawActiveQuest(QuestRuntimeState.ActiveQuestState state)
+    {
+        QuestRuntimeState.FocusQuest(state.QuestId);
+        QuestDefinition active = QuestDefinitionDatabase.Find(state.QuestId);
+        if (active == null) return;
         GUILayout.Space(8);
         GUILayout.Label($"진행 중: {active.Title}");
         GUILayout.Label(active.Description);
-        if (active.Id == "q06a") GUILayout.Label($"연속 진행 {QuestRuntimeState.Progress}/{active.TargetCount}");
+        if (active.Cumulative) GUILayout.Label($"진행 {state.Progress}/{active.TargetCount}");
 
         if (active.Type == QuestObjectiveType.Delivery && !QuestRuntimeState.ObjectiveReady)
         {
@@ -342,9 +396,8 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
             if (!canSubmit) GUILayout.Label(reason);
         }
 
-        if (QuestRuntimeState.ObjectiveReady && GUILayout.Button("보상 수령"))
+        if (state.ObjectiveReady && GUILayout.Button("보상 수령"))
             notice = QuestRuntimeState.TryClaimReward() ? "퀘스트 완료" : "보상 수령 실패";
-
     }
 
     private void DrawUniqueSaleConfirmation()

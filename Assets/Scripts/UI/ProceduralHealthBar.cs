@@ -90,4 +90,10 @@ public class ProceduralHealthBar : MonoBehaviour
             barRoot.gameObject.SetActive(ratio01 < 0.999f);
         }
     }
+
+    public void SetVisible(bool visible)
+    {
+        Build();
+        if (barRoot != null) barRoot.gameObject.SetActive(visible);
+    }
 }

@@ -96,6 +96,7 @@ public class InventoryPanel : MonoBehaviour
     private readonly List<Button> bagDropButtons = new List<Button>();
     private readonly List<Button> bagEquipButtons = new List<Button>();
     private LootGridView bagGridView;
+    private LootGridView protectedPocketGridView;
     private System.Action<LootItemInstance> lootTransferHandler;
     private GameObject actionRoot;
     private Text actionLabel;
@@ -379,6 +380,7 @@ public class InventoryPanel : MonoBehaviour
         bagGridView.SetItemOpenHandler(OpenRunNestedBag);
         bagGridView.SetItemQuickMoveHandler(QuickMoveToLoot);
         bagGridView.SetBagDropHandler(DungeonBagWindows.CanDropOnBagIcon, DungeonBagWindows.DropOnBagIcon);
+        EnsureProtectedPocketBindings(panelRoot.transform);
         if (dimensionsChanged) ReflowPanelForBagGrid();
     }
 
@@ -412,6 +414,24 @@ public class InventoryPanel : MonoBehaviour
             || bagGridView.GetComponent<RectTransform>().sizeDelta.y != LootRuntimeState.RunBagGrid.Height * LootGridView.MinimumCellSize)
             EnsureBagBindings();
         else bagGridView.Refresh();
+        if (protectedPocketGridView != null)
+        {
+            RectTransform pocketRect = protectedPocketGridView.GetComponent<RectTransform>();
+            Vector2 pocketSize = new Vector2(LootRuntimeState.ProtectedPocket.Width * LootGridView.MinimumCellSize,
+                LootRuntimeState.ProtectedPocket.Height * LootGridView.MinimumCellSize);
+            bool pocketChanged = pocketRect != null && pocketRect.sizeDelta != pocketSize;
+            protectedPocketGridView.Bind(LootRuntimeState.ProtectedPocket, LootRuntimeState.MoveProtectedPocketItem);
+            protectedPocketGridView.SetItemDoubleClickHandler(item => LootRuntimeState.TryMoveProtectedPocketItemToRunBag(item));
+            protectedPocketGridView.SetItemClickHandler(SelectBagItem); // BUG-068: 주머니 아이템 선택·사용
+            LayoutElement pocketElement = protectedPocketGridView.GetComponent<LayoutElement>();
+            if (pocketElement != null)
+            {
+                pocketElement.preferredWidth = pocketSize.x;
+                pocketElement.preferredHeight = pocketSize.y;
+            }
+            if (pocketChanged) ReflowPanelForBagGrid();
+        }
+        DungeonBagWindows.RebuildLinks();
         if (selectedBagItem != null && LootRuntimeState.RunBagGrid.Find(selectedBagItem.InstanceId) == null) HideItemActions();
         RefreshEquipmentSlots();
     }
@@ -477,6 +497,7 @@ public class InventoryPanel : MonoBehaviour
 
     // 결정 43·44: 드래그 연결은 DungeonBagWindows.RebuildLinks 한 곳에서 만든다.
     public static LootGridView RunBagGridView => activeInstance != null ? activeInstance.bagGridView : null;
+    public static LootGridView ProtectedPocketGridView => activeInstance != null ? activeInstance.protectedPocketGridView : null;
 
     public static void ShowBagNotice(string message) => activeInstance?.SetBagNotice(message);
 
@@ -509,7 +530,8 @@ public class InventoryPanel : MonoBehaviour
             EnsureBagEquipmentRow(existing);
             BindExisting(existing);
             var oldStash = existing.Find("StashSection");
-            if (oldStash != null) oldStash.gameObject.SetActive(false);
+            if (oldStash != null) oldStash.gameObject.SetActive(true);
+            EnsureProtectedPocketBindings(existing);
             return;
         }
 
@@ -549,7 +571,7 @@ public class InventoryPanel : MonoBehaviour
         contentGo.transform.SetParent(panelRect, false);
         var contentRect = contentGo.AddComponent<RectTransform>();
 
-        var contentLayout = contentGo.AddComponent<VerticalLayoutGroup>();
+        var contentLayout = contentGo.AddComponent<HorizontalLayoutGroup>();
         contentLayout.spacing = 14f;
         contentLayout.childAlignment = TextAnchor.UpperLeft;
         contentLayout.childForceExpandWidth = false;
@@ -564,6 +586,7 @@ public class InventoryPanel : MonoBehaviour
         BuildEquipmentColumn(contentRect);
         BuildBagGrid(contentRect);
         BuildItemActions(panelRect);
+        BuildStashSection(panelRect);
 
         // 인벤토리(장비 칸 + 가방) 바로 아래, 완전히 별도 섹션으로 빤스칸(보관함)을 붙인다.
         // M6 출격 가방은 장비 슬롯 아래에 둔다. 기존 임시 보관함은 M8 Stash 격자까지 숨긴다.
@@ -772,10 +795,19 @@ public class InventoryPanel : MonoBehaviour
         if (item?.Definition == null) return;
         selectedBagItem = item;
         EnsureItemActions(panelRoot.transform);
+        // BUG-068: 보호 주머니 아이템은 소비품만 '사용', '보호' 자리는 '꺼내기', 버리기는 숨긴다.
+        bool inPocket = LootRuntimeState.IsInProtectedPocket(item);
+        if (inPocket) bagGridView?.ClearSelection();
+        else protectedPocketGridView?.ClearSelection();
+        Transform protectTransform = actionRoot.transform.Find("Protect");
+        Text protectText = protectTransform != null ? protectTransform.Find("Label")?.GetComponent<Text>() : null;
+        if (protectText != null) protectText.text = inPocket ? "꺼내기" : "보호";
+        Transform dropTransform = actionRoot.transform.Find("Drop");
+        if (dropTransform != null) dropTransform.gameObject.SetActive(!inPocket);
         actionLabel.text = $"{item.Definition.Name} [{item.Definition.Rarity}]";
         if (actionEquipButton != null)
         {
-            bool actionable = item.Definition.Type != LootItemType.Junk;
+            bool actionable = inPocket ? item.Definition.Type == LootItemType.Consumable : item.Definition.Type != LootItemType.Junk;
             actionEquipButton.gameObject.SetActive(actionable);
             actionEquipButton.interactable = actionable;
             Text actionText = actionEquipButton.transform.Find("Label")?.GetComponent<Text>();
@@ -799,13 +831,14 @@ public class InventoryPanel : MonoBehaviour
         layout.padding = new RectOffset(6, 6, 4, 4);
         layout.childForceExpandWidth = false;
         layout.childForceExpandHeight = true;
-        actionRoot.GetComponent<Image>().color = new Color(0.06f, 0.07f, 0.09f, 0.96f);
+        actionRoot.GetComponent<Image>().color = Color.clear;
         var element = actionRoot.AddComponent<LayoutElement>();
         element.preferredHeight = 42f;
         element.preferredWidth = 280f;
         actionLabel = CreateLabel(actionRoot.transform, "SelectedItem", "아이템 선택", 12, TextAnchor.MiddleLeft);
         actionLabel.gameObject.AddComponent<LayoutElement>().preferredWidth = 140f;
         CreateActionButton("Equip", "장착", UseOrEquipSelectedItem);
+        CreateActionButton("Protect", "보호", MoveSelectedToProtectedPocket);
         CreateActionButton("Drop", "버리기", () => { if (selectedBagItem != null) DropBagItem(selectedBagItem.InstanceId); });
         actionRoot.SetActive(false);
     }
@@ -825,11 +858,15 @@ public class InventoryPanel : MonoBehaviour
 
         ConfigureActionRootLayout();
         actionEquipButton = EnsureActionButton("Equip", "장착", UseOrEquipSelectedItem);
+        Button protectButton = EnsureActionButton("Protect", "보호", MoveSelectedToProtectedPocket);
         Button dropButton = EnsureActionButton("Drop", "버리기",
             () => { if (selectedBagItem != null) DropBagItem(selectedBagItem.InstanceId); });
         if (actionLabel != null) actionLabel.transform.SetSiblingIndex(0);
         if (actionEquipButton != null) actionEquipButton.transform.SetSiblingIndex(1);
-        if (dropButton != null) dropButton.transform.SetSiblingIndex(2);
+        if (protectButton != null) protectButton.transform.SetSiblingIndex(2);
+        if (dropButton != null) dropButton.transform.SetSiblingIndex(3);
+        Image background = actionRoot.GetComponent<Image>();
+        if (background != null) background.color = Color.clear;
         actionRoot.transform.SetAsLastSibling();
     }
 
@@ -864,7 +901,8 @@ public class InventoryPanel : MonoBehaviour
         {
             if (M10ProgressionDatabase.Potion(selectedBagItem.Definition.Id) != null)
             {
-                if (!M10RunProgression.TryUsePotion(selectedBagItem.Definition.Id, PlayerTurnActor.Instance, out string potionFailure))
+                if (!M10RunProgression.TryUsePotion(selectedBagItem.Definition.Id, PlayerTurnActor.Instance, out string potionFailure,
+                        selectedBagItem.InstanceId))
                 {
                     SetBagNotice(potionFailure);
                     return;
@@ -901,19 +939,20 @@ public class InventoryPanel : MonoBehaviour
         button.onClick.AddListener(action);
         Text text = existing.Find("Label")?.GetComponent<Text>();
         if (text != null) text.text = label;
-        PositionActionButton(existing.GetComponent<RectTransform>(), name == "Equip");
+        PositionActionButton(existing.GetComponent<RectTransform>(), name == "Equip" ? 0 : name == "Protect" ? 1 : 2);
         existing.gameObject.SetActive(true);
         return button;
     }
 
-    private static void PositionActionButton(RectTransform rect, bool leftHalf)
+    private static void PositionActionButton(RectTransform rect, int column)
     {
         if (rect == null) return;
-        rect.anchorMin = new Vector2(leftHalf ? 0f : 0.5f, 0f);
-        rect.anchorMax = new Vector2(leftHalf ? 0.5f : 1f, 1f);
+        int safeColumn = Mathf.Clamp(column, 0, 2);
+        rect.anchorMin = new Vector2(safeColumn / 3f, 0f);
+        rect.anchorMax = new Vector2((safeColumn + 1) / 3f, 1f);
         rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.offsetMin = new Vector2(leftHalf ? 0f : 3f, 0f);
-        rect.offsetMax = new Vector2(leftHalf ? -3f : 0f, 0f);
+        rect.offsetMin = new Vector2(safeColumn == 0 ? 0f : 3f, 0f);
+        rect.offsetMax = new Vector2(safeColumn == 2 ? 0f : -3f, 0f);
 
         LayoutElement element = rect.GetComponent<LayoutElement>();
         if (element != null) element.ignoreLayout = true;
@@ -937,6 +976,7 @@ public class InventoryPanel : MonoBehaviour
     {
         selectedBagItem = null;
         bagGridView?.ClearSelection();
+        protectedPocketGridView?.ClearSelection();
         if (actionRoot != null) actionRoot.SetActive(false);
     }
 
@@ -964,7 +1004,7 @@ public class InventoryPanel : MonoBehaviour
         sectionFitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
         sectionFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-        var stashTitle = CreateLabel(sectionGo.transform, "StashTitle", "보관함", 14, TextAnchor.MiddleCenter);
+        var stashTitle = CreateLabel(sectionGo.transform, "StashTitle", "보호 주머니", 14, TextAnchor.MiddleCenter);
         stashTitle.color = new Color(1f, 0.85f, 0.6f, 0.9f); // 가방과 다른 색조로 살짝 구분.
         var stashTitleLayout = stashTitle.gameObject.AddComponent<LayoutElement>();
         stashTitleLayout.preferredHeight = 20f;
@@ -973,22 +1013,37 @@ public class InventoryPanel : MonoBehaviour
         gridGo.transform.SetParent(sectionGo.transform, false);
         gridGo.AddComponent<RectTransform>();
 
-        var gridLayout = gridGo.AddComponent<GridLayoutGroup>();
-        gridLayout.cellSize = new Vector2(slotSize, slotSize);
-        gridLayout.spacing = new Vector2(slotSpacing, slotSpacing);
-        gridLayout.childAlignment = TextAnchor.UpperLeft;
-        gridLayout.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-        gridLayout.constraintCount = stashColumns;
-
         var gridLayoutElement = gridGo.AddComponent<LayoutElement>();
-        gridLayoutElement.preferredWidth = stashColumns * slotSize + (stashColumns - 1) * slotSpacing;
-        gridLayoutElement.preferredHeight = stashRows * slotSize + (stashRows - 1) * slotSpacing;
+        gridLayoutElement.preferredWidth = LootRuntimeState.ProtectedPocket.Width * LootGridView.MinimumCellSize;
+        gridLayoutElement.preferredHeight = LootRuntimeState.ProtectedPocket.Height * LootGridView.MinimumCellSize;
+        protectedPocketGridView = gridGo.AddComponent<LootGridView>();
+        protectedPocketGridView.Bind(LootRuntimeState.ProtectedPocket, LootRuntimeState.MoveProtectedPocketItem);
+        protectedPocketGridView.SetItemDoubleClickHandler(item => LootRuntimeState.TryMoveProtectedPocketItemToRunBag(item));
+        protectedPocketGridView.SetItemClickHandler(SelectBagItem); // BUG-068: 주머니 아이템 선택·사용
+    }
 
-        int totalSlots = stashColumns * stashRows;
-        for (int i = 0; i < totalSlots; i++)
-        {
-            CreateEmptySlot(gridGo.transform, i, GeneratedUiSprites.FrameThickMedium, new Color(0.9f, 0.75f, 0.3f, 0.18f), "StashSlot_");
-        }
+    private void EnsureProtectedPocketBindings(Transform root)
+    {
+        Transform section = root?.Find("StashSection");
+        if (section == null) return;
+        section.gameObject.SetActive(true);
+        Transform grid = section.Find("StashGrid");
+        if (grid == null) return;
+        foreach (Transform child in grid) child.gameObject.SetActive(false);
+        protectedPocketGridView = grid.GetComponent<LootGridView>() ?? grid.gameObject.AddComponent<LootGridView>();
+        protectedPocketGridView.Bind(LootRuntimeState.ProtectedPocket, LootRuntimeState.MoveProtectedPocketItem);
+        protectedPocketGridView.SetItemDoubleClickHandler(item => LootRuntimeState.TryMoveProtectedPocketItemToRunBag(item));
+        protectedPocketGridView.SetItemClickHandler(SelectBagItem); // BUG-068: 주머니 아이템 선택·사용
+    }
+
+    private void MoveSelectedToProtectedPocket()
+    {
+        if (selectedBagItem == null) return;
+        bool moved = LootRuntimeState.IsInProtectedPocket(selectedBagItem)
+            ? LootRuntimeState.TryMoveProtectedPocketItemToRunBag(selectedBagItem)
+            : LootRuntimeState.TryMoveRunItemToProtectedPocket(selectedBagItem.InstanceId);
+        SetBagNotice(moved ? null : LootRuntimeState.LastFailureReason);
+        if (moved) HideItemActions();
     }
 
     // 빈 슬롯 하나 — 지금은 배경 프레임뿐이라 시각적으로 "칸이 있다"만 보여준다. 아이템이

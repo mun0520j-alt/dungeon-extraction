@@ -14,12 +14,23 @@ public sealed class EliteSpriteOutline : MonoBehaviour
     private SpriteRenderer body;
     private Color outlineColor;
     private int thicknessPixels;
+    private bool externallyVisible = true;
+    private float pulseSeconds;
 
     public static void Attach(SpriteRenderer target, Color color, int pixels)
     {
         if (target == null) return;
         EliteSpriteOutline outline = target.GetComponent<EliteSpriteOutline>();
         if (outline == null) outline = target.gameObject.AddComponent<EliteSpriteOutline>();
+        outline.Configure(target, color, pixels);
+    }
+
+    public static void AttachPulsing(SpriteRenderer target, Color color, int pixels, float seconds)
+    {
+        if (target == null) return;
+        EliteSpriteOutline outline = target.GetComponent<EliteSpriteOutline>();
+        if (outline == null) outline = target.gameObject.AddComponent<EliteSpriteOutline>();
+        outline.pulseSeconds = Mathf.Max(0.1f, seconds);
         outline.Configure(target, color, pixels);
     }
 
@@ -58,6 +69,12 @@ public sealed class EliteSpriteOutline : MonoBehaviour
 
     private void LateUpdate() => Synchronize();
 
+    public void SetVisible(bool value)
+    {
+        externallyVisible = value;
+        Synchronize();
+    }
+
     private void Synchronize()
     {
         if (body == null) return;
@@ -71,12 +88,15 @@ public sealed class EliteSpriteOutline : MonoBehaviour
             outline.sprite = body.sprite;
             outline.flipX = body.flipX;
             outline.flipY = body.flipY;
-            outline.color = outlineColor;
+            Color displayed = outlineColor;
+            if (pulseSeconds > 0f)
+                displayed.a *= Mathf.Lerp(0.45f, 1f, (Mathf.Sin(Time.unscaledTime * Mathf.PI * 2f / pulseSeconds) + 1f) * 0.5f);
+            outline.color = displayed;
             outline.sharedMaterial = sharedSilhouetteMaterial;
             outline.sortingLayerID = body.sortingLayerID;
             outline.sortingOrder = body.sortingOrder - 1;
             outline.maskInteraction = body.maskInteraction;
-            outline.enabled = body.enabled && body.sprite != null && sharedSilhouetteMaterial != null;
+            outline.enabled = externallyVisible && body.enabled && body.sprite != null && sharedSilhouetteMaterial != null;
         }
     }
 }

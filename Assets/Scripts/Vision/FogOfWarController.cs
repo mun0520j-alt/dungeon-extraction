@@ -26,6 +26,7 @@ public class FogOfWarController : MonoBehaviour
     // "일단 임시로" 요청 반영). 나중에 실제 안개 그래픽(예: 어두운 텍스처, 그라데이션)으로
     // 교체할 때는 이 메서드만 바꾸면 된다 — 나머지 로직(어디를 가릴지)은 안 건드려도 됨.
     private TileBase fogTile;
+    private Texture2D fogTexture;
     private bool runtimeInitialized;
 
     private void Awake()
@@ -74,14 +75,25 @@ public class FogOfWarController : MonoBehaviour
     // 사각형으로 보인다(이 프로젝트의 픽셀아트 스타일과 어울리게).
     private TileBase CreateSolidFogTile()
     {
-        var texture = new Texture2D(1, 1) { filterMode = FilterMode.Point };
-        texture.SetPixel(0, 0, new Color(0f, 0f, 0f, 0.92f));
-        texture.Apply();
+        fogTexture = new Texture2D(1, 1) { filterMode = FilterMode.Point };
+        fogTexture.SetPixel(0, 0, new Color(0f, 0f, 0f, 0.92f));
+        fogTexture.Apply();
 
-        var sprite = Sprite.Create(texture, new Rect(0, 0, 1, 1), new Vector2(0.5f, 0.5f), 1f);
+        var sprite = Sprite.Create(fogTexture, new Rect(0, 0, 1, 1), new Vector2(0.5f, 0.5f), 1f);
         var tile = ScriptableObject.CreateInstance<Tile>();
         tile.sprite = sprite;
         return tile;
+    }
+
+    public void SetNightDarkness(bool night)
+    {
+        if (fogTexture == null) return;
+        const float baseAlpha = 0.92f;
+        float alpha = night
+            ? 1f - (1f - baseAlpha) * (1f - Mathf.Clamp01(M11TimeConfig.NightFogDarkness))
+            : baseAlpha;
+        fogTexture.SetPixel(0, 0, new Color(0f, 0f, 0f, alpha));
+        fogTexture.Apply();
     }
 
     // 바닥이 있는 칸 전부를 안개로 덮는다 — "아무것도 안 보이는" 기본 상태로 리셋할 때 쓴다.

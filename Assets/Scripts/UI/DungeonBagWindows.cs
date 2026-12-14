@@ -238,8 +238,10 @@ public sealed class DungeonBagWindows : MonoBehaviour
     public static void RebuildLinks()
     {
         LootGridView run = InventoryPanel.RunBagGridView;
+        LootGridView pocket = InventoryPanel.ProtectedPocketGridView;
         LootGridView loot = LootingPanel.IsOpen ? LootingPanel.ActiveGridView : null;
         run?.ClearExternalDropTargets();
+        pocket?.ClearExternalDropTargets();
         loot?.ClearExternalDropTargets();
         List<Window> list = instance != null ? instance.windows : new List<Window>();
         foreach (Window window in list) window.Grid.ClearExternalDropTargets();
@@ -248,6 +250,19 @@ public sealed class DungeonBagWindows : MonoBehaviour
         {
             loot.AddExternalDropTarget(run, LootingPanel.TakeToRunBagAt);
             run.AddExternalDropTarget(loot, LootingPanel.PutRunItemAt);
+        }
+
+        if (run != null && pocket != null)
+        {
+            run.AddExternalDropTarget(pocket, (item, x, y, r) =>
+                LootRuntimeState.TryMoveRunItemToProtectedPocketAt(item, x, y, r));
+            pocket.AddExternalDropTarget(run, (item, x, y, r) =>
+                LootRuntimeState.TryMoveProtectedPocketItemToRunBagAt(item, x, y, r));
+        }
+        if (loot != null && pocket != null)
+        {
+            loot.AddExternalDropTarget(pocket, LootingPanel.TakeToProtectedPocketAt);
+            pocket.AddExternalDropTarget(loot, LootingPanel.PutProtectedPocketItemAt);
         }
 
         foreach (Window window in list)
@@ -264,6 +279,13 @@ public sealed class DungeonBagWindows : MonoBehaviour
             {
                 loot.AddExternalDropTarget(window.Grid, (item, x, y, r) => LootingPanel.TakeIntoBagAt(item, bag, x, y, r));
                 window.Grid.AddExternalDropTarget(loot, LootingPanel.PutRunItemAt);
+            }
+            if (pocket != null)
+            {
+                window.Grid.AddExternalDropTarget(pocket, (item, x, y, r) =>
+                    LootRuntimeState.TryMoveRunItemToProtectedPocketAt(item, x, y, r));
+                pocket.AddExternalDropTarget(window.Grid, (item, x, y, r) =>
+                    LootRuntimeState.TryMoveProtectedPocketItemIntoRunBagAt(item, bag, x, y, r));
             }
             foreach (Window other in list)
             {

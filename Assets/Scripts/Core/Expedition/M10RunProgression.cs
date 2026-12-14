@@ -83,16 +83,17 @@ public static class M10RunProgression
         AddExperience(award, fast ? $"{floor}층 첫 도착·빠른 도착" : $"{floor}층 첫 도착");
     }
 
-    public static void RecordEnemyDefeated(M10EnemyDefinition definition)
+    public static void RecordEnemyDefeated(M10EnemyDefinition definition, float experienceMultiplier = 1f)
     {
         if (definition != null)
         {
-            AddExperience(definition.XP, $"{definition.Id} 처치");
-            CombatFeedback.AddLine($"{definition.Id} 처치 +{definition.XP} XP");
+            int award = Mathf.Max(1, Mathf.RoundToInt(definition.XP * Mathf.Max(0f, experienceMultiplier)));
+            AddExperience(award, $"{definition.Id} 처치");
+            CombatFeedback.AddLine($"{definition.Id} 처치 +{award} XP");
         }
     }
 
-    public static bool TryUsePotion(string itemId, PlayerTurnActor player, out string failure)
+    public static bool TryUsePotion(string itemId, PlayerTurnActor player, out string failure, string instanceId = null)
     {
         failure = null;
         M10PotionDefinition potion = M10ProgressionDatabase.Potion(itemId);
@@ -100,7 +101,7 @@ public static class M10RunProgression
         if (player == null || !player.IsReadyForInput) { failure = "지금은 포션을 사용할 수 없습니다."; return false; }
         if (!player.TryPerformTimedAction(potion.UseTicks, "UsePotion", () =>
         {
-            if (!LootRuntimeState.TryConsumeRunBagItemByItemId(itemId)) return false;
+            if (!LootRuntimeState.TryConsumeCarriedOrPocketItem(instanceId, itemId)) return false;
             int totalHeal = Mathf.RoundToInt(player.CurrentMaxHP * potion.HealPercent / 100f);
             int instantHeal = Mathf.RoundToInt(totalHeal * potion.InstantPercent / 100f);
             healRemaining = Mathf.Max(0, totalHeal - instantHeal);

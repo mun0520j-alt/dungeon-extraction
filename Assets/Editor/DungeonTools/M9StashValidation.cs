@@ -21,7 +21,7 @@ public static class M9StashValidation
 
         if (failures.Count == 0)
         {
-            Debug.Log("[M9 Validation] PASS — CSV 크기·격자 배치·중첩 4단계·임시 보관함·세이브 v6 계약");
+            Debug.Log("[M9 Validation] PASS — CSV 크기·격자 배치·중첩 4단계·임시 보관함·세이브 v6 이상 호환 계약");
             return;
         }
         Debug.LogError("[M9 Validation] FAIL\n- " + string.Join("\n- ", failures));
@@ -52,7 +52,8 @@ public static class M9StashValidation
         Check(!Contains(current, root.InstanceId, new HashSet<string>(StringComparer.Ordinal)), "자기 포함 순환 없음", failures);
         Check(LootRuntimeState.TemporaryStorage != null, "임시 보관함 상태 소유", failures);
         Check(LootRuntimeState.SaleBasket != null
-            && LootRuntimeState.SaleBasketGrid.Width == M9StashConfig.BaseWidth,
+            && LootRuntimeState.SaleBasketGrid.Width == M9StashConfig.SaleBasketWidth
+            && LootRuntimeState.SaleBasketGrid.Height == M9StashConfig.SaleBasketHeight,
             "판매 바구니 격자 상태 소유", failures);
     }
 
@@ -60,14 +61,14 @@ public static class M9StashValidation
     {
         Type saveService = typeof(M5SaveService);
         FieldInfo version = saveService.GetField("CurrentSaveVersion", BindingFlags.NonPublic | BindingFlags.Static);
-        Check(version != null && (int)version.GetRawConstantValue() == 6, "save_version 6", failures);
+        Check(version != null && (int)version.GetRawConstantValue() >= 6, "save_version 6 이상", failures);
         Check(!string.IsNullOrEmpty(M5SaveService.LegacyV5BackupPath)
             && M5SaveService.LegacyV5BackupPath.EndsWith("save_v5.bak", StringComparison.OrdinalIgnoreCase),
             "v5 백업 경로", failures);
         Type saveData = saveService.GetNestedType("SaveData", BindingFlags.NonPublic);
         Type savedItem = saveService.GetNestedType("SavedItem", BindingFlags.NonPublic);
         Check(saveData?.GetField("temporary_storage") != null, "임시 보관함 저장 필드", failures);
-        Check(savedItem?.GetField("children") != null, "재귀 가방 저장 필드", failures);
+        Check(saveData?.GetField("bag_contents") != null, "평면 가방 내용물 저장 필드", failures);
         Check(savedItem?.GetField("x") != null && savedItem.GetField("rotated") != null, "배치·회전 저장 필드", failures);
     }
 
