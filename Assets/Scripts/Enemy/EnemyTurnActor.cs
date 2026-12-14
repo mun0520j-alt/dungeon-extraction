@@ -31,7 +31,7 @@ public partial class EnemyTurnActor : MonoBehaviour, ITurnActor
     [SerializeField] private float hopDuration = 0.12f;
     [SerializeField] private float hopHeight = 0.15f;
     // 자동 휴식 중 플레이어에게 보이는 몹의 이동 연출 재생 배속 (연출 전용 값, BUG-066).
-    private const float RestVisibleHopSpeedMultiplier = 3f;
+    private const float FastForwardHopSpeedMultiplier = 3f;
 
     [Header("시야/추적 (2026-08-28 추가)")]
     [Tooltip("이 몹이 Player를 감지할 수 있는 최대 거리(칸, 원형 반경) — 이 범위 밖이면 시야가 안 막혀도 못 본다.")]
@@ -680,15 +680,18 @@ public partial class EnemyTurnActor : MonoBehaviour, ITurnActor
         currentCell = targetCell;
         CompleteMyTurn();
 
-        // BUG-066: 다음 턴은 이 연출이 끝나야 진행되므로, 자동 휴식 중에는 몹 수만큼 Tick이
-        // 실제 시간으로 느려졌다. 휴식 중 플레이어에게 안 보이는 몹은 연출을 생략하고,
-        // 보이는 몹은 빠르게 재생해 Tick 진행 속도를 몹 수와 무관하게 맞춘다.
+        // BUG-066·067: 논리 이동은 이미 확정됐지만 같은 몹의 다음 턴은 이 연출 종료를 기다린다.
+        // 보이지 않는 이동은 항상 생략하고, Player 차례 전에 이 몹이 또 행동할 중간 홉만
+        // 빠르게 재생한다. 마지막 보이는 홉은 정상 속도로 남겨 최종 위치 이동을 읽을 수 있게 한다.
+        bool visible = IsVisibleToPlayer();
+        bool intermediateHop = WillActAgainBeforePlayer();
         float t = 0f;
         while (t < hopDuration)
         {
             bool resting = PlayerTurnActor.Instance != null && PlayerTurnActor.Instance.IsAutoResting;
-            if (resting && !IsVisibleToPlayer()) break;
-            t += Time.deltaTime * (resting ? RestVisibleHopSpeedMultiplier : 1f);
+            if (!visible) break;
+            bool fastForward = resting || intermediateHop;
+            t += Time.deltaTime * (fastForward ? FastForwardHopSpeedMultiplier : 1f);
             float p = Mathf.Clamp01(t / hopDuration);
             Vector3 flatPos = Vector3.Lerp(startPos, endPos, p);
             float hopOffset = Mathf.Sin(p * Mathf.PI) * hopHeight;
@@ -705,6 +708,14 @@ public partial class EnemyTurnActor : MonoBehaviour, ITurnActor
             turnPendingDuringAnimation = false;
             OnTurnStart();
         }
+    }
+
+    private bool WillActAgainBeforePlayer()
+    {
+        TickManager manager = TickManager.Instance;
+        PlayerTurnActor player = PlayerTurnActor.Instance;
+        if (manager == null || player == null) return false;
+        return manager.GetActorNextActionTime(this) < manager.GetActorNextActionTime(player);
     }
 
     // Idle이든 Wander(이동 성공/실패 불문)든, 지금은 전부 같은 비용(TickCost.PerTileMove)을
