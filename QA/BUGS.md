@@ -1322,7 +1322,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — Play 검증 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-01, M11 체크리스트 6-2) |
 | Jira | DUN-86 |
 | 우선순위 | Critical / P0 |
 | 발견 단계 | M10 보스 Play (사용자, 2026-11-23) |
@@ -1351,7 +1351,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — Play 검증 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-01, M11 체크리스트 1-8) |
 | Jira | 미등록 |
 | 우선순위 | Critical / P0 |
 | 발견 단계 | M11 심야 경계 Play (사용자, 2026-12-01) |
@@ -1366,7 +1366,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — Play 검증 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-01, M11 체크리스트 6-3) |
 | Jira | 미등록 |
 | 우선순위 | Critical / P0 |
 | 발견 단계 | M11 심야 경계 Play 후 재실행 (사용자, 2026-12-01) |
@@ -1399,7 +1399,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — Play 검증 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-02, M11 체크리스트 3-10) |
 | 심각도 / 우선순위 | Major / P1 (M11 핵심 기능 사용 불가) |
 | 재현 | 던전 인벤토리에서 출격 가방의 소형 힐 포션을 보호 주머니 격자로 드래그한다. |
 | 기대 | 허용 품목이면 놓은 칸에 들어간다. |
@@ -1412,7 +1412,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — Play 검증 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-02, M11 체크리스트 3-15) |
 | 원인 | 출격 가방·보호 주머니·안내 버튼이 고정 비율 앵커를 공유해 실제 격자 높이를 반영하지 못했다. |
 | 수정 | 출격 준비 열을 실제 콘텐츠 높이 기반 세로 흐름과 전체 스크롤로 변경했다. |
 
@@ -1420,7 +1420,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — Play 검증 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-02, M11 체크리스트 3-16) |
 | 원인 | 장착 함수가 출격 가방·Stash 최상위 목록만 검색했다. |
 | 수정 | 출격 가방 및 Stash 트리를 재귀 검색하고 기존 장비를 원래 컨테이너로 원자적으로 반환한다. |
 
@@ -1428,7 +1428,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — Play 검증 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-02, M11 체크리스트 1-9) |
 | 원인 | HP 바 컴포넌트만 비활성화해 이미 생성된 자식 SpriteRenderer는 계속 표시됐다. |
 | 수정 | HP 바 루트 오브젝트를 몸체 가시성과 함께 활성·비활성화한다. 궁수 조준선은 회피 정보라 유지한다. |
 
@@ -1436,7 +1436,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Closed — 코드 수정, Play 회귀 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-02, M11 체크리스트 12-1) |
 | 심각도 | Major |
 | 재현 | 월식 제단 해금 후 보험 반환 결과가 있는 영지에서 오른쪽 중단 패널 확인 |
 | 원인 | 고정 높이 보험 영역에 제단 UI가 추가됐지만 내부 스크롤이 없어 보험 목록과 버튼이 영역 아래로 밀림 |
@@ -1447,7 +1447,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Closed — 코드 수정, Play 회귀 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-02, M11 체크리스트 12-5) |
 | 원인 | 세 HUD가 모두 화면 왼쪽 상단의 고정 좌표를 사용함 |
 | 수정 | 상시 퀘스트 HUD를 제거하고 Q키 0Tick 모달로 전환 |
 | 회귀 | TC-M11-79~80 |
@@ -1456,7 +1456,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Closed — 코드 수정, Play 회귀 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-02, M11 체크리스트 12-7) |
 | 원인 | 반투명 배경 위에 지도를 좌측 기준으로 배치하고 색 점 범례를 제공하지 않음 |
 | 수정 | 불투명 지도 화면, 중앙 맞춤, 고대비 타일, 층·방문 수·범례 추가 |
 | 회귀 | TC-M11-81 |
@@ -1465,7 +1465,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — Play 검증 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-02, M11 체크리스트 11-8) |
 | 심각도 / 우선순위 | Minor / P2 |
 | 재현 | 방을 몇 개 탐험한 뒤 미니맵을 본다. |
 | 기대 | 방 노드 구조도에서 각 방에 무엇이 있는지 알아볼 수 있다. |
@@ -1478,7 +1478,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — Play 검증 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-02, M11 체크리스트 6-5) |
 | 심각도 / 우선순위 | Minor / P2 (체감) |
 | 재현 | 몹 1마리 층과 여러 마리 층에서 각각 Space를 길게 눌러 자동 휴식한다. |
 | 기대 | 10Tick당 회복량·실제 진행 속도가 몹 수와 무관하게 비슷하다. |
@@ -1539,7 +1539,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — Play 검증 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-14, 사용자 검증) |
 | 심각도 / 우선순위 | Major / P1 (공격 범위 오인) |
 | 재현 | 오크 보스의 십자 공격 예고 후 발동 순간을 확인한다. |
 | 기대 | 십자 예고·피해 판정과 동일하게 중심 기준 가로·세로 3칸만 번쩍인다. |
@@ -1551,7 +1551,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — Play 검증 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-14, 사용자 검증) |
 | 심각도 / 우선순위 | Minor / P2 |
 | 재현 | 궁수를 기준으로 상하좌우 위치에서 화살 발사를 관찰한다. |
 | 기대 | 화살촉이 실제 이동 방향을 향한다. |
@@ -1563,7 +1563,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — Play 검증 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-14, 사용자 검증) |
 | 심각도 / 우선순위 | Major / P1 (월식 진행 차단) |
 | 재현 | 제단지기 퀘스트 수락 후 심야 6~9층에서 파편을 찾거나, 생성 층에서 줍지 않고 다음 층으로 이동한다. |
 | 기대 | 접근 가능한 빈 최원거리 칸에 식별 가능한 파편이 있고, 놓치고 층을 바꾸면 현재 유효 층에 다시 생성된다. |
