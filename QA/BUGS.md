@@ -1574,7 +1574,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — Play 검증 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-14, M11 체크리스트 13판) |
 | 심각도 / 우선순위 | Major / P1 (전투 정보 오표시) |
 | 재현 | 궁수 조준 중 옆으로 이동하거나 짧은 간격으로 연속 피격한다. |
 | 기대 | 조준선 끝이 현재 Player 칸을 가리키고, 피격 붉은 플래시는 잠시 후 원색으로 돌아온다. |
