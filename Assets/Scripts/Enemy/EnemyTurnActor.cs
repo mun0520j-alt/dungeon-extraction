@@ -407,7 +407,11 @@ public partial class EnemyTurnActor : MonoBehaviour, ITurnActor
             bossCrossPending = false;
             if (bossTelegraph != null) Destroy(bossTelegraph);
             catalogAnimation?.PlayAttackOnce();
-            BossAoeImpactVfx.Spawn(floorTilemap.GetCellCenterWorld(bossAoeCell));
+            // 예고·피해 판정과 같은 형태를 발동 이펙트에도 전달한다.
+            BossAoeImpactVfx.Spawn(
+                floorTilemap.GetCellCenterWorld(bossAoeCell),
+                cross,
+                M11TimeConfig.OrcCrossRadius);
             var delta = player.CurrentCell - bossAoeCell;
             bool hit = cross
                 ? (delta.x == 0 && Mathf.Abs(delta.y) <= M11TimeConfig.OrcCrossRadius)
