@@ -1527,7 +1527,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Open — 표시 방식 결정 대기 |
+| 상태 | Open — 방향 결정됨 (2026-12-14): 조준 후 사거리 안이면 무조건 명중, 사거리 밖으로 나가야 회피. Codex 작업지시 `Codex_작업지시_2026-12-14_궁수수량_활크기.md` |
 | 심각도 / 우선순위 | Minor / P3 (가독성) |
 | 재현 | 궁수가 조준(빨간 선)한 뒤 다음 행동 전에 붙어서 공격한다. |
 | 기대 | 화살이 나갔는지·취소됐는지 알 수 있다. |
