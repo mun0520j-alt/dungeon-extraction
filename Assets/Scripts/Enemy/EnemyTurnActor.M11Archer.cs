@@ -100,7 +100,10 @@ public partial class EnemyTurnActor
         renderer.sortingOrder = (spriteRenderer?.sortingOrder ?? 0) + 2;
         Vector3 start = transform.position;
         Vector3 direction = target - start;
-        arrow.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
+        // weapon_arrow 원본은 위쪽(+Y)을 바라본다. Atan2의 기준축(+X)과 90도 차이를 보정해
+        // 상하좌우 어느 방향으로 발사해도 화살촉이 실제 진행 방향을 향하게 한다.
+        float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f;
+        arrow.transform.rotation = Quaternion.Euler(0f, 0f, angle);
         const float duration = 0.2f;
         float elapsed = 0f;
         while (elapsed < duration)

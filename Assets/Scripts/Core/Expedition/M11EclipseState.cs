@@ -108,5 +108,26 @@ public static class M11EclipseState
         AltarEnabled = enabled;
         M3MeasurementAutomation.MarkDebugRun();
     }
+
+    public static void DebugResetAll()
+    {
+        AltarUnlocked = false;
+        AltarEnabled = false;
+        DepartureWarningSuppressed = false;
+        PlayerPrefs.DeleteKey(DepartureWarningSuppressedKey);
+        PlayerPrefs.Save();
+        ResetRun();
+
+        // 같은 Play 세션에서 곧바로 처음부터 재검증할 수 있도록 이미 생성된
+        // 제단지기와 월식의 파편도 함께 제거한다.
+        foreach (M11EclipseInteractable interactable in
+                 Object.FindObjectsByType<M11EclipseInteractable>(FindObjectsSortMode.None))
+        {
+            if (interactable != null) Object.Destroy(interactable.gameObject);
+        }
+
+        M3MeasurementAutomation.MarkDebugRun();
+        Debug.Log("[QA] 월식 이벤트 전체 초기화 — 제단·원정 진행·경고 숨김 설정 제거");
+    }
 #endif
 }

@@ -107,6 +107,15 @@ public sealed partial class ExpeditionDebugCommands
                 : "포션 회복: 없음");
         }
         DrawScrollShopControls();
+        GUILayout.Label("M11 월식 QA");
+        GUILayout.Label($"제단: {(M11EclipseState.AltarUnlocked ? (M11EclipseState.AltarEnabled ? "해금·ON" : "해금·OFF") : "미해금")}"
+            + $" · 퀘스트: {(M11EclipseState.QuestAcceptedThisRun ? "수락" : "미수락")}"
+            + $" · 파편: {(M11EclipseState.FragmentAcquiredThisRun ? "획득" : "미획득")}");
+        if (GUILayout.Button("월식 이벤트 전체 초기화"))
+        {
+            M11EclipseState.DebugResetAll();
+            M5SaveService.SaveNow();
+        }
         GUILayout.Label("M11 상인·퀘스트 QA");
         GUILayout.BeginHorizontal();
         foreach (M11MerchantDefinition merchant in M11MerchantDatabase.All)
