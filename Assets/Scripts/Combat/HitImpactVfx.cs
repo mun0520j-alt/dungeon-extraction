@@ -43,25 +43,52 @@ public static class HitImpactVfx
     public static void FlashSprite(MonoBehaviour host, SpriteRenderer targetRenderer, Color flashColor, float duration = 0.12f)
     {
         if (host == null || targetRenderer == null) return;
-        host.StartCoroutine(FlashRoutine(targetRenderer, flashColor, duration));
+        SpriteFlashRunner runner = targetRenderer.GetComponent<SpriteFlashRunner>();
+        if (runner == null) runner = targetRenderer.gameObject.AddComponent<SpriteFlashRunner>();
+        runner.Play(targetRenderer, flashColor, duration);
     }
 
-    private static IEnumerator FlashRoutine(SpriteRenderer targetRenderer, Color flashColor, float duration)
+    // 연속 피격 시 각 코루틴이 서로의 중간 붉은색을 원래 색으로 저장하면 마지막에 빨강이 남는다.
+    // 대상별 실행기를 하나만 두고 최초 원색을 보존한 채 재시작해 항상 같은 색으로 복구한다.
+    private sealed class SpriteFlashRunner : MonoBehaviour
     {
-        var originalColor = targetRenderer.color;
-        targetRenderer.color = flashColor;
+        private SpriteRenderer target;
+        private Coroutine activeRoutine;
+        private Color baseColor;
+        private bool flashing;
 
-        float t = 0f;
-        while (t < duration)
+        public void Play(SpriteRenderer renderer, Color flashColor, float duration)
         {
-            t += Time.deltaTime;
-            // targetRenderer가 이 사이에 파괴됐으면(피격 즉사 등) 더 진행할 필요 없이 바로 종료.
-            if (targetRenderer == null) yield break;
-            targetRenderer.color = Color.Lerp(flashColor, originalColor, t / duration);
-            yield return null;
+            if (renderer == null) return;
+            target = renderer;
+            if (!flashing) baseColor = renderer.color;
+            if (activeRoutine != null) StopCoroutine(activeRoutine);
+            activeRoutine = StartCoroutine(Run(flashColor, Mathf.Max(0.01f, duration)));
         }
 
-        if (targetRenderer != null) targetRenderer.color = originalColor;
+        private IEnumerator Run(Color flashColor, float duration)
+        {
+            flashing = true;
+            target.color = flashColor;
+            float t = 0f;
+            while (t < duration)
+            {
+                t += Time.deltaTime;
+                if (target == null) yield break;
+                target.color = Color.Lerp(flashColor, baseColor, Mathf.Clamp01(t / duration));
+                yield return null;
+            }
+            if (target != null) target.color = baseColor;
+            flashing = false;
+            activeRoutine = null;
+        }
+
+        private void OnDisable()
+        {
+            if (flashing && target != null) target.color = baseColor;
+            flashing = false;
+            activeRoutine = null;
+        }
     }
 
     // Spawn()이 만든 임시 오브젝트 전용 — 확대되며 페이드아웃하는 애니메이션만 담당하고

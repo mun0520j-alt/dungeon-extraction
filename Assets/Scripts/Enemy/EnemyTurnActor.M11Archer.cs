@@ -8,7 +8,7 @@ public partial class EnemyTurnActor
     private const float ArcherBowOffsetY = 0.06f;
     private const float ArcherBowDepth = -0.03f;
     // 사용자 결정 전환점: false면 조준 완료 후 벽 뒤로 숨더라도 사거리 안에서는 명중한다.
-    private const bool ArcherShotRequiresLineOfSight = false;
+    private const bool ArcherShotRequiresLineOfSight = true;
 
     private GameObject archerBow;
     private SpriteRenderer archerBowRenderer;
@@ -139,6 +139,17 @@ public partial class EnemyTurnActor
         line.sortingOrder = 20;
         line.SetPosition(0, floorTilemap.GetCellCenterWorld(currentCell));
         line.SetPosition(1, floorTilemap.GetCellCenterWorld(targetCell));
+    }
+
+    private void UpdateArcherAimLine()
+    {
+        if (!archerAiming || archerAimLine == null || floorTilemap == null) return;
+        PlayerTurnActor player = PlayerTurnActor.Instance;
+        if (player == null || player.FloorTilemap != floorTilemap) return;
+        LineRenderer line = archerAimLine.GetComponent<LineRenderer>();
+        if (line == null) return;
+        line.SetPosition(0, floorTilemap.GetCellCenterWorld(currentCell));
+        line.SetPosition(1, floorTilemap.GetCellCenterWorld(player.CurrentCell));
     }
 
     private void ClearArcherAim()
