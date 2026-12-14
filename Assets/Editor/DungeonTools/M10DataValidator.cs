@@ -151,10 +151,17 @@ public static class M10DataValidator
         for (int floor = 3; floor <= 9; floor++)
         {
             if (M10DungeonConfig.IsBossFloor(floor)) continue;
-            ok &= !string.IsNullOrEmpty(M10EnemyDatabase.Floor(floor)?.ArcherId);
+            M10FloorSpawnDefinition spawn = M10EnemyDatabase.Floor(floor);
+            ok &= spawn != null && !string.IsNullOrEmpty(spawn.ArcherId)
+                && spawn.ArcherCount == 2 && spawn.ArcherCount <= spawn.NormalCount;
         }
         ok &= string.IsNullOrEmpty(M10EnemyDatabase.Floor(1)?.ArcherId)
-            && string.IsNullOrEmpty(M10EnemyDatabase.Floor(2)?.ArcherId);
+            && M10EnemyDatabase.Floor(1)?.ArcherCount == 0
+            && string.IsNullOrEmpty(M10EnemyDatabase.Floor(2)?.ArcherId)
+            && M10EnemyDatabase.Floor(2)?.ArcherCount == 0;
+        foreach (M10FloorSpawnDefinition spawn in expectedSpawns.Keys.Select(M10EnemyDatabase.Floor))
+            ok &= spawn != null && spawn.ArcherCount >= 0 && spawn.ArcherCount <= spawn.NormalCount
+                && (spawn.ArcherCount == 0 || !string.IsNullOrEmpty(spawn.ArcherId));
         Color eliteTint = M10DungeonConfig.EliteTint;
         ok &= Mathf.Approximately(eliteTint.r, 1f) && Mathf.Approximately(eliteTint.g, 1f)
             && Mathf.Approximately(eliteTint.b, 1f);

@@ -3,10 +3,16 @@ using UnityEngine;
 
 public partial class EnemyTurnActor
 {
+    private const float ArcherBowScale = 0.6f;
+    private const float ArcherBowOffsetX = 0.15f;
+    private const float ArcherBowOffsetY = 0.06f;
+    private const float ArcherBowDepth = -0.03f;
+    // 사용자 결정 전환점: false면 조준 완료 후 벽 뒤로 숨더라도 사거리 안에서는 명중한다.
+    private const bool ArcherShotRequiresLineOfSight = false;
+
     private GameObject archerBow;
     private SpriteRenderer archerBowRenderer;
     private GameObject archerAimLine;
-    private Vector3Int archerAimDirection;
     private bool archerAiming;
 
     private bool IsArcher => string.Equals(m10Definition?.AttackType, "ranged", System.StringComparison.OrdinalIgnoreCase);
@@ -18,7 +24,8 @@ public partial class EnemyTurnActor
         if (sprite == null) return;
         archerBow = new GameObject("ArcherBow", typeof(SpriteRenderer));
         archerBow.transform.SetParent(transform, false);
-        archerBow.transform.localPosition = new Vector3(0.22f, 0.08f, -0.03f);
+        archerBow.transform.localScale = Vector3.one * ArcherBowScale;
+        archerBow.transform.localPosition = new Vector3(ArcherBowOffsetX, ArcherBowOffsetY, ArcherBowDepth);
         archerBowRenderer = archerBow.GetComponent<SpriteRenderer>();
         archerBowRenderer.sprite = sprite;
         archerBowRenderer.sortingOrder = (spriteRenderer?.sortingOrder ?? 0) + 1;
@@ -30,7 +37,10 @@ public partial class EnemyTurnActor
         {
             archerBowRenderer.enabled = visible;
             archerBowRenderer.flipX = spriteRenderer != null && spriteRenderer.flipX;
-            archerBow.transform.localPosition = new Vector3(archerBowRenderer.flipX ? -0.22f : 0.22f, 0.08f, -0.03f);
+            archerBow.transform.localPosition = new Vector3(
+                archerBowRenderer.flipX ? -ArcherBowOffsetX : ArcherBowOffsetX,
+                ArcherBowOffsetY,
+                ArcherBowDepth);
         }
         // 몸체가 심야 은폐 상태여도 이미 조준을 시작한 선은 회피 가능성을 위해 유지한다.
         if (archerAimLine != null) archerAimLine.SetActive(archerAiming);
@@ -43,30 +53,34 @@ public partial class EnemyTurnActor
         if (player == null || player.FloorTilemap != floorTilemap) { ClearArcherAim(); return false; }
         Vector3Int delta = player.CurrentCell - currentCell;
         int distance = Mathf.Abs(delta.x) + Mathf.Abs(delta.y);
+        if (archerAiming)
+        {
+            bool inRange = distance <= m10Definition.Range;
+            bool hasLineOfSight = LineOfSight.HasLineOfSight(currentCell, player.CurrentCell, wallsTilemap);
+            bool hit = inRange && (!ArcherShotRequiresLineOfSight || hasLineOfSight);
+            ClearArcherAim();
+            if (hit) { FireArcherShot(player); return true; }
+
+            string reason = !inRange ? "사거리 밖" : "시야 차단";
+            CombatFeedback.AddLine($"궁수 화살 회피 ({reason})");
+            Debug.Log($"[Archer] {name}: 화살 발사 취소 — {reason}");
+            TickManager.Instance.CompleteTurn(this, TickCost.Attack, "ArcherShotMiss");
+            return true;
+        }
+
         if (distance == 1)
         {
             ClearArcherAim();
             catalogAnimation?.PlayAttackOnce();
             int damage = Mathf.Max(1, Mathf.RoundToInt(attackPower * m10Definition.MeleeDamagePercent / 100f));
-            player.TakeDamage(damage, m10Definition.Id);
+            player.TakeDamage(damage, m10Definition.Id, "궁수 근접");
             TickManager.Instance.CompleteTurn(this, TickCost.Attack, "ArcherMelee");
             return true;
-        }
-
-        if (archerAiming)
-        {
-            bool stillOnLine = IsOnAimLine(delta) && distance <= m10Definition.Range
-                && LineOfSight.HasLineOfSight(currentCell, player.CurrentCell, wallsTilemap);
-            ClearArcherAim();
-            if (stillOnLine) { FireArcherShot(player); return true; }
-            Debug.Log($"[Archer] {name}: Player가 조준선에서 벗어나 발사 취소");
-            return false;
         }
 
         if (distance <= m10Definition.Range && IsStraight(delta)
             && LineOfSight.HasLineOfSight(currentCell, player.CurrentCell, wallsTilemap))
         {
-            archerAimDirection = new Vector3Int(System.Math.Sign(delta.x), System.Math.Sign(delta.y), 0);
             archerAiming = true;
             CreateArcherAimLine(player.CurrentCell);
             TickManager.Instance.CompleteTurn(this, TickCost.Attack, "ArcherAim");
@@ -76,9 +90,6 @@ public partial class EnemyTurnActor
         return false;
     }
 
-    private bool IsOnAimLine(Vector3Int delta) => IsStraight(delta)
-        && (archerAimDirection.x == 0 ? delta.x == 0 && System.Math.Sign(delta.y) == archerAimDirection.y
-            : delta.y == 0 && System.Math.Sign(delta.x) == archerAimDirection.x);
     private static bool IsStraight(Vector3Int delta) => (delta.x == 0) != (delta.y == 0);
 
     private void FireArcherShot(PlayerTurnActor player)
@@ -86,7 +97,7 @@ public partial class EnemyTurnActor
         catalogAnimation?.PlayAttackOnce();
         int damage = Mathf.Max(1, Mathf.RoundToInt(attackPower * m10Definition.RangedDamagePercent / 100f));
         StartCoroutine(AnimateArcherArrow(floorTilemap.GetCellCenterWorld(player.CurrentCell)));
-        player.TakeDamage(damage, m10Definition.Id);
+        player.TakeDamage(damage, m10Definition.Id, "궁수 화살 명중");
         TickManager.Instance.CompleteTurn(this, TickCost.Attack, "ArcherShot");
     }
 

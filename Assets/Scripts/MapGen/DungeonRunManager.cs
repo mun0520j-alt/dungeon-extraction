@@ -454,6 +454,8 @@ public class DungeonRunManager : MonoBehaviour
 
         M10FloorSpawnDefinition spawnDefinition = M10EnemyDatabase.Floor(floorIndex + 1);
         int normalTarget = spawnDefinition != null ? spawnDefinition.NormalCount : enemiesPerFloor;
+        int archerTarget = spawnDefinition != null ? Mathf.Clamp(spawnDefinition.ArcherCount, 0, normalTarget) : 0;
+        int firstArcherSlot = normalTarget - archerTarget;
         int eliteTarget = spawnDefinition != null ? rng.Next(spawnDefinition.EliteMin, spawnDefinition.EliteMax + 1) : 0;
         int targetCount = normalTarget + eliteTarget;
         var occupied = new List<Vector3Int> { playerCell };
@@ -470,7 +472,7 @@ public class DungeonRunManager : MonoBehaviour
 
                 bool elite = spawned >= normalTarget;
                 string[] ids = elite ? spawnDefinition?.EliteIds : spawnDefinition?.NormalIds;
-                string id = !elite && spawned == normalTarget - 1 && !string.IsNullOrEmpty(spawnDefinition?.ArcherId)
+                string id = !elite && spawned >= firstArcherSlot && !string.IsNullOrEmpty(spawnDefinition?.ArcherId)
                     ? spawnDefinition.ArcherId
                     : ids != null && ids.Length > 0 ? ids[rng.Next(ids.Length)] : null;
                 CreateRuntimeEnemy(floorIndex, spawned, cell, floorTilemap, wallTilemap, M10EnemyDatabase.Find(id));

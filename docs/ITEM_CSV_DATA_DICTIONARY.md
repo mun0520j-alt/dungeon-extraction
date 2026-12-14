@@ -128,6 +128,6 @@
 - `m11_merchants.csv`: 상인 ID, 이름, 취급 아이템 태그와 태그 일치/불일치 판매 배율을 관리한다. 현재 무기상·방어구상·잡화상·수집상 4명이다.
 - `m8_quests.csv`: `merchant_id`, 누적 여부, 층 범위, 엘리트·심야·시간 제한, 핵심 완료 수 제외 여부를 추가했다. 핵심 퀘스트는 상인별 10개, 보호 주머니 확장 2개는 별도 집계한다.
 - `m10_enemies.csv`: `attack_type`, `range`, `ranged_damage_pct`, `melee_damage_pct`를 추가했다. `Archer`는 직선 사거리·원거리/인접 피해 비율을 이 열에서 읽는다.
-- `m10_floor_spawns.csv`: `archer_id`를 추가했다. 값이 있는 비보스 층은 일반몹 3마리 중 마지막 1마리를 궁수로 생성한다.
+- `m10_floor_spawns.csv`: `archer_id`, `archer_count`를 사용한다. `archer_count`는 일반 몹 슬롯 중 마지막 몇 자리를 궁수로 바꿀지 나타내며 `normal_count`를 넘을 수 없다. 열이 없거나 빈 과거 CSV는 `archer_id`가 있으면 1, 없으면 0으로 호환한다. 현재 3·4·6·7·8·9층은 일반 3마리 중 궁수 2마리다.
 - 세이브 v9는 상인별 우호도·레벨을 저장하고, v8 공용 우호도는 기존 퀘스트를 이어받은 방어구상으로 이관하며 `save_v8.bak`을 보존한다.
 

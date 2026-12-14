@@ -16,7 +16,7 @@ public sealed class M10EnemyDefinition
 
 public sealed class M10FloorSpawnDefinition
 {
-    public int Floor, NormalCount, EliteMin, EliteMax;
+    public int Floor, NormalCount, EliteMin, EliteMax, ArcherCount;
     public string[] NormalIds, EliteIds;
     public string ArcherId;
 }
@@ -57,7 +57,11 @@ public static class M10EnemyDatabase
             for (int i = 1; i < lines.Length; i++)
             {
                 string[] f = lines[i].Split(','); if (f.Length < 6) continue;
-                var d = new M10FloorSpawnDefinition { Floor=I(f[0]), NormalIds=Ids(f[1]), NormalCount=I(f[2]), EliteIds=Ids(f[3]), EliteMin=I(f[4]), EliteMax=I(f[5]), ArcherId=f.Length > 6 ? f[6].Trim() : string.Empty };
+                string archerId = f.Length > 6 ? f[6].Trim() : string.Empty;
+                int archerCount = f.Length > 7 && !string.IsNullOrWhiteSpace(f[7])
+                    ? I(f[7])
+                    : string.IsNullOrEmpty(archerId) ? 0 : 1;
+                var d = new M10FloorSpawnDefinition { Floor=I(f[0]), NormalIds=Ids(f[1]), NormalCount=I(f[2]), EliteIds=Ids(f[3]), EliteMin=I(f[4]), EliteMax=I(f[5]), ArcherId=archerId, ArcherCount=archerCount };
                 floors[d.Floor] = d;
             }
         }
