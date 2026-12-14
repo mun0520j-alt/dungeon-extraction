@@ -1380,7 +1380,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — Play 검증 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-14) |
 | 재현 | 탈출 구역에서 체류 카운트가 0이 될 때까지 Space를 계속 누른다. |
 | 실제 | 0에서 즉시 생환하지 않고 다음 입력 Tick이 한 번 더 소비된 뒤 결과가 확정된다. |
 | 원인 | 같은 프레임에 `PlayerTurnActor.Update`가 탈출구의 `Update`보다 먼저 입력을 처리할 수 있었다. |
@@ -1390,7 +1390,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — Play 검증 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-14) |
 | 재현 | 영지에서 Stash 화면을 연다. |
 | 실제 | 던전 인벤토리에는 있는 보호 주머니가 영지 Stash 화면에는 표시되지 않는다. |
 | 수정 | 출격 준비 열에 보호 주머니 격자를 추가하고 출격 가방과 양방향 이동을 연결한다. |
@@ -1503,7 +1503,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — Play 검증 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-14) |
 | 심각도 / 우선순위 | Minor / P2 |
 | 재현 | 포션을 보호 주머니에 넣고 클릭한다. |
 | 기대 | 선택 후 '사용'으로 바로 마실 수 있다. |
@@ -1515,7 +1515,7 @@ DungeonRunManager.CreateRuntimeEnemy () (at Assets/Scripts/MapGen/DungeonRunMana
 
 | 항목 | 내용 |
 |---|---|
-| 상태 | Fixed — Play 검증 대기 |
+| 상태 | Closed — 사용자 Play 확인 (2026-12-14) |
 | 심각도 / 우선순위 | Minor / P2 |
 | 재현 | 출격 가방을 가득 채우거나 14개 상한에 도달한 뒤, 보호 주머니에 빈칸을 두고 포션·잡템을 줍거나 상자에서 가져온다. |
 | 기대 | 주머니 허용 품목은 주머니 빈칸에 자동으로 들어간다. |
