@@ -66,3 +66,14 @@
 | `fix/BUG-001-minimap-destroy` | `20d643d` |
 
 앞으로 PR 병합 후에는 GitHub의 **Delete branch**를 사용해 작업 브랜치를 바로 정리한다.
+
+### 2026-12-14 정리 (M11 마감 후)
+
+`version/m11`을 `m11` 태그 커밋 `0f55e73`에 만들고, `origin/main`에 병합된 아래 원격 브랜치를 정리한다. `docs/branch-cleanup-2026-11-13`은 미병합이었으나 내용(이 5장)을 `feature/m12-balance-economy`에 cherry-pick해 보존했다.
+
+| 삭제할 원격 브랜치 | 마지막 커밋 |
+|---|---|
+| `feature/m10-dungeon-expansion` | `b77d172` |
+| `feature/m11-time-night-season` | `4d1749c` |
+| `docs/m11-jira` | `fd61206` |
+| `docs/branch-cleanup-2026-11-13` | `a308ab3` |
