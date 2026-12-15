@@ -266,3 +266,14 @@ MonoBehaviour:
     - {fileID: 2088424838924324791, guid: d4cea11b056c93946b7a44c73683a3c0, type: 3}
     - {fileID: 2443430465310193709, guid: 584c1a95f3fe8ee4881317b8c59014e9, type: 3}
     - {fileID: 3181019934738543992, guid: 5e15856b3a502a74e84a7cc3564f8ed7, type: 3}
+  - key: wizzard_m
+    idleFrames:
+    - {fileID: -2968867086249429800, guid: 6f510a2ee654d784586f512152962ec3, type: 3}
+    - {fileID: 3919174867957437746, guid: d674a02276387904fb4505caf7f58870, type: 3}
+    - {fileID: 1435791240291674391, guid: b5dc6fa47b0273545a6fbc99f92ddbfc, type: 3}
+    - {fileID: -2245682301408669832, guid: a554316971d64e542aacc6bc835810dc, type: 3}
+    runFrames:
+    - {fileID: -2968867086249429800, guid: 6f510a2ee654d784586f512152962ec3, type: 3}
+    - {fileID: 3919174867957437746, guid: d674a02276387904fb4505caf7f58870, type: 3}
+    - {fileID: 1435791240291674391, guid: b5dc6fa47b0273545a6fbc99f92ddbfc, type: 3}
+    - {fileID: -2245682301408669832, guid: a554316971d64e542aacc6bc835810dc, type: 3}

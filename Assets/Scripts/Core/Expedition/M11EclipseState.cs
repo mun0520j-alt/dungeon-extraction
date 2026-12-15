@@ -36,7 +36,7 @@ public static class M11EclipseState
     {
         if (ExpeditionSession.CurrentFloor != M10DungeonConfig.FirstBossFloor || AltarUnlocked) return;
         M11EclipseInteractable.Spawn(floor, cell, fragment: false);
-        CombatFeedback.AddLine("제단지기가 나타났다");
+        CombatFeedback.AddLine("제단지기가 나타났다 — 가까이 가서 E");
     }
 
     public static void AcceptQuest()

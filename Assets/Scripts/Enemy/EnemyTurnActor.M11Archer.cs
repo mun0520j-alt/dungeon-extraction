@@ -4,9 +4,11 @@ using UnityEngine;
 public partial class EnemyTurnActor
 {
     private const float ArcherBowScale = 0.6f;
-    private const float ArcherBowOffsetX = 0.15f;
-    private const float ArcherBowOffsetY = 0.06f;
+    private const float ArcherBowOffsetX = 0.22f;
+    private const float ArcherBowOffsetY = 0.02f;
     private const float ArcherBowDepth = -0.03f;
+    private static readonly Color ArcherAimValidColor = new Color(1f, 0.15f, 0.15f, 0.85f);
+    private static readonly Color ArcherAimInvalidColor = new Color(0.58f, 0.62f, 0.68f, 0.82f);
     // 사용자 결정 전환점: false면 조준 완료 후 벽 뒤로 숨더라도 사거리 안에서는 명중한다.
     private const bool ArcherShotRequiresLineOfSight = true;
 
@@ -55,9 +57,7 @@ public partial class EnemyTurnActor
         int distance = Mathf.Abs(delta.x) + Mathf.Abs(delta.y);
         if (archerAiming)
         {
-            bool inRange = distance <= m10Definition.Range;
-            bool hasLineOfSight = LineOfSight.HasLineOfSight(currentCell, player.CurrentCell, wallsTilemap);
-            bool hit = inRange && (!ArcherShotRequiresLineOfSight || hasLineOfSight);
+            bool hit = CanArcherShotHit(player, out bool inRange, out _);
             ClearArcherAim();
             if (hit) { FireArcherShot(player); return true; }
 
@@ -135,7 +135,7 @@ public partial class EnemyTurnActor
         line.useWorldSpace = true;
         line.startWidth = line.endWidth = 0.05f;
         line.material = new Material(Shader.Find("Sprites/Default"));
-        line.startColor = line.endColor = new Color(1f, 0.15f, 0.15f, 0.85f);
+        line.startColor = line.endColor = ArcherAimValidColor;
         line.sortingOrder = 20;
         line.SetPosition(0, floorTilemap.GetCellCenterWorld(currentCell));
         line.SetPosition(1, floorTilemap.GetCellCenterWorld(targetCell));
@@ -150,6 +150,20 @@ public partial class EnemyTurnActor
         if (line == null) return;
         line.SetPosition(0, floorTilemap.GetCellCenterWorld(currentCell));
         line.SetPosition(1, floorTilemap.GetCellCenterWorld(player.CurrentCell));
+        Color color = CanArcherShotHit(player, out _, out _)
+            ? ArcherAimValidColor
+            : ArcherAimInvalidColor;
+        line.startColor = line.endColor = color;
+    }
+
+    private bool CanArcherShotHit(PlayerTurnActor player, out bool inRange, out bool hasLineOfSight)
+    {
+        Vector3Int delta = player.CurrentCell - currentCell;
+        int distance = Mathf.Abs(delta.x) + Mathf.Abs(delta.y);
+        inRange = distance <= m10Definition.Range;
+        hasLineOfSight = !ArcherShotRequiresLineOfSight
+            || LineOfSight.HasLineOfSight(currentCell, player.CurrentCell, wallsTilemap);
+        return inRange && hasLineOfSight;
     }
 
     private void ClearArcherAim()
