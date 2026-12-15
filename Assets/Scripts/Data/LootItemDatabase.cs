@@ -36,6 +36,24 @@ public static class LootItemDatabase
         return candidates[candidates.Count - 1];
     }
 
+    public static LootItemData RollForChest(int floor, System.Random rng)
+    {
+        EnsureLoaded();
+        LootRarity rarity = RollRarity(floor, rng);
+        var candidates = CandidatesAtOrBelow(rarity);
+        if (candidates.Count == 0) return null;
+        int Weight(LootItemData item) => Mathf.Max(1, Mathf.RoundToInt(item.DropWeight
+            * (M10ProgressionDatabase.Potion(item.Id) != null ? M12EconomyConfig.PotionDropMultiplier : 1f)));
+        int totalWeight = candidates.Sum(Weight);
+        int roll = rng.Next(totalWeight);
+        foreach (LootItemData item in candidates)
+        {
+            roll -= Weight(item);
+            if (roll < 0) return item;
+        }
+        return candidates[candidates.Count - 1];
+    }
+
     public static LootItemData FindById(string itemId)
     {
         if (string.IsNullOrWhiteSpace(itemId)) return null;

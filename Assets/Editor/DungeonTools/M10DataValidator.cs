@@ -240,6 +240,31 @@ public static class M10DataValidator
         Debug.Log("[M11 Validation] PASS — 심야·7층 폐쇄·보호 주머니·오크 십자, 상인 4명·핵심 퀘스트 40개 확인.");
     }
 
+    [MenuItem("Tools/Dungeon/M12/Validate Data")]
+    public static void ValidateM12()
+    {
+        ValidateM11();
+        bool ok = true;
+        float[] expected = { 1f, 1f, 1f, 1.2f, 1.2f, 1.5f, 1.5f, 1.5f, 2f, 2f };
+        for (int floor = 1; floor <= 10; floor++)
+            ok &= M12EconomyConfig.FloorXPMultiplier(floor) > 0f
+                && Mathf.Approximately(M12EconomyConfig.FloorXPMultiplier(floor), expected[floor - 1]);
+        LootItemData reusable = LootItemDatabase.FindById(M12EconomyConfig.ReusablePotionId);
+        M10PotionDefinition potion = M10ProgressionDatabase.Potion(M12EconomyConfig.ReusablePotionId);
+        ok &= reusable != null && reusable.GridWidth == 2 && reusable.GridHeight == 2
+            && reusable.DropWeight == 0 && potion?.HealPercent == 50
+            && potion.InstantPercent == 50 && Mathf.Approximately(potion.UseTicks, 2f)
+            && M12EconomyConfig.ReusablePotionMaxCharges == 5
+            && M12EconomyConfig.ReusablePotionPurchasePrice > 120 * 5
+            && M12EconomyConfig.ReusablePotionRechargePrice == 450
+            && M12EconomyConfig.PotionStock("potion_small") == 5
+            && M12EconomyConfig.PotionStock("potion_medium") == 3
+            && M12EconomyConfig.PotionStock("potion_large") == 1
+            && Mathf.Approximately(M12EconomyConfig.PotionDropMultiplier, 1.2f);
+        if (!ok) throw new InvalidOperationException("M12 economy validation failed.");
+        Debug.Log("[M12 Validation] PASS — 층별 XP·포션 재고·드롭 1.2배·다회용 포션 5회/충전 450G 확인.");
+    }
+
     private static void LogMatchup(string label, int level, string weaponId, string shieldId, string armorId, string enemyId)
     {
         M10LevelDefinition growth = M10ProgressionDatabase.Level(level);

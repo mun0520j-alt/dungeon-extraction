@@ -193,6 +193,9 @@ public static partial class LootRuntimeState
     {
         reason = null;
         if (bag?.BagGrid == null || item?.Definition == null) { reason = "가방을 찾을 수 없습니다."; return false; }
+        if (item.Definition.Id == M12EconomyConfig.ReusablePotionId
+            && GetRunBagDepth(item.InstanceId) <= 0 && HasOwnedReusablePotion())
+        { reason = "다회용 포션은 한 번에 1개만 소지할 수 있습니다."; return false; }
         if (item.InstanceId == bag.InstanceId || ContainsRecursive(item, bag.InstanceId, new HashSet<string>(StringComparer.Ordinal)))
         { reason = "가방을 자기 자신이나 하위 가방 안에 넣을 수 없습니다."; return false; }
         int depth = GetRunBagDepth(bag.InstanceId);

@@ -143,6 +143,8 @@ public static partial class LootRuntimeState
     public static bool TryAddToRunBagOrProtectedPocket(LootItemInstance item, out bool placedInPocket)
     {
         placedInPocket = false;
+        if (item?.Definition?.Id == M12EconomyConfig.ReusablePotionId && HasOwnedReusablePotion())
+            return Fail("다회용 포션은 한 번에 1개만 소지할 수 있습니다.");
         if (TryAddToRunBag(item)) return true;
         string bagFailure = LastFailureReason;
         if (!ExpeditionSession.IsActive || !IsProtectedPocketAllowed(item)) return false;

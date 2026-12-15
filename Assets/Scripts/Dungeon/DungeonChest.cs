@@ -137,7 +137,7 @@ public sealed class DungeonChest : MonoBehaviour, ILootContainer
         int count = M11TimeConfig.RollChestItemCount(rng, DungeonClock.IsNightNow);
         for (int i = 0; i < count; i++)
         {
-            LootItemData definition = LootItemDatabase.Roll(floorNumber, rng);
+            LootItemData definition = LootItemDatabase.RollForChest(floorNumber, rng);
             if (definition == null) continue;
             var item = new LootItemInstance(definition, foundInRaid: true);
             if (!TryAdd(item)) Debug.LogError($"[Chest] 5x5 상자에 {definition.Name}을 배치하지 못했습니다.");

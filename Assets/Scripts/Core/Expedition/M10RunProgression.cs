@@ -87,7 +87,8 @@ public static class M10RunProgression
     {
         if (definition != null)
         {
-            int award = Mathf.Max(1, Mathf.RoundToInt(definition.XP * Mathf.Max(0f, experienceMultiplier)));
+            float floorMultiplier = M12EconomyConfig.FloorXPMultiplier(ExpeditionSession.CurrentFloor);
+            int award = Mathf.Max(1, Mathf.RoundToInt(definition.XP * Mathf.Max(0f, experienceMultiplier) * floorMultiplier));
             AddExperience(award, $"{definition.Id} 처치");
             CombatFeedback.AddLine($"{definition.Id} 처치 +{award} XP");
         }
@@ -101,7 +102,11 @@ public static class M10RunProgression
         if (player == null || !player.IsReadyForInput) { failure = "지금은 포션을 사용할 수 없습니다."; return false; }
         if (!player.TryPerformTimedAction(potion.UseTicks, "UsePotion", () =>
         {
-            if (!LootRuntimeState.TryConsumeCarriedOrPocketItem(instanceId, itemId)) return false;
+            if (itemId == M12EconomyConfig.ReusablePotionId)
+            {
+                if (!LootRuntimeState.TrySpendReusablePotionCharge(instanceId)) return false;
+            }
+            else if (!LootRuntimeState.TryConsumeCarriedOrPocketItem(instanceId, itemId)) return false;
             int totalHeal = Mathf.RoundToInt(player.CurrentMaxHP * potion.HealPercent / 100f);
             int instantHeal = Mathf.RoundToInt(totalHeal * potion.InstantPercent / 100f);
             healRemaining = Mathf.Max(0, totalHeal - instantHeal);

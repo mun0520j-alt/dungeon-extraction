@@ -244,11 +244,15 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
 
     private void DrawPurchaseItem(LootItemData item)
     {
-        int price = LootRuntimeState.GetPurchasePrice(item);
+        int price = item.Id == M12EconomyConfig.ReusablePotionId
+            ? M12EconomyConfig.ReusablePotionPurchasePrice : LootRuntimeState.GetPurchasePrice(item);
         bool escapeScroll = item.Id == "escape_scroll";
+        int stock = M10ProgressionDatabase.Potion(item.Id) != null ? LootRuntimeState.M12PotionStock(item.Id) : int.MaxValue;
         GUILayout.BeginHorizontal();
-        GUILayout.Label($"[{item.Rarity}] {item.Name}");
-        GUI.enabled = LootRuntimeState.Gold >= price && (!escapeScroll || LootRuntimeState.EscapeScrollPurchaseStock > 0);
+        GUILayout.Label($"[{item.Rarity}] {item.Name}" + (stock < int.MaxValue ? $" · 재고 {stock}" : string.Empty));
+        GUI.enabled = LootRuntimeState.Gold >= price && stock > 0
+            && (!escapeScroll || LootRuntimeState.EscapeScrollPurchaseStock > 0)
+            && (item.Id != M12EconomyConfig.ReusablePotionId || !LootRuntimeState.HasOwnedReusablePotion());
         if (GUILayout.Button($"{price}G", GUILayout.Width(70)))
         {
             bool purchased = LootRuntimeState.TryBuy(item.Id);
@@ -256,6 +260,13 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
         }
         GUI.enabled = true;
         GUILayout.EndHorizontal();
+        if (item.Id == M12EconomyConfig.ReusablePotionId && LootRuntimeState.HasOwnedReusablePotion())
+        {
+            GUI.enabled = LootRuntimeState.Gold >= M12EconomyConfig.ReusablePotionRechargePrice;
+            if (GUILayout.Button($"다회용 포션 5/5 충전 · {M12EconomyConfig.ReusablePotionRechargePrice}G"))
+                notice = LootRuntimeState.TryRechargeReusablePotion() ? "다회용 포션 충전 완료" : LootRuntimeState.LastFailureReason;
+            GUI.enabled = true;
+        }
     }
 
     private void DrawEscapeScrollShopStatus()

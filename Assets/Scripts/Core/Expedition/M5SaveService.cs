@@ -8,7 +8,7 @@ using UnityEngine;
 // LootRuntimeState가 상태를 소유하고, 이 클래스는 저장 파일 직렬화와 교체만 담당한다.
 public static class M5SaveService
 {
-    private const int CurrentSaveVersion = 9;
+    private const int CurrentSaveVersion = 10;
     private const string SaveFolderName = "Save";
     private const string SaveFileName = "save.json";
     private const string BackupFileName = "save.bak";
@@ -19,6 +19,7 @@ public static class M5SaveService
     private const string LegacyV6BackupFileName = "save_v6.bak";
     private const string LegacyV7BackupFileName = "save_v7.bak";
     private const string LegacyV8BackupFileName = "save_v8.bak";
+    private const string LegacyV9BackupFileName = "save_v9.bak";
     private const string TempFileName = "save.tmp";
 
     private static bool isRestoring;
@@ -35,6 +36,7 @@ public static class M5SaveService
     public static string LegacyV6BackupPath => Path.Combine(SaveDirectory, LegacyV6BackupFileName);
     public static string LegacyV7BackupPath => Path.Combine(SaveDirectory, LegacyV7BackupFileName);
     public static string LegacyV8BackupPath => Path.Combine(SaveDirectory, LegacyV8BackupFileName);
+    public static string LegacyV9BackupPath => Path.Combine(SaveDirectory, LegacyV9BackupFileName);
     public static bool Fullscreen => currentSettings.fullscreen;
     public static int ResolutionWidth => currentSettings.resolution_width;
     public static int ResolutionHeight => currentSettings.resolution_height;
@@ -166,6 +168,11 @@ public static class M5SaveService
         if (data.save_version == 8 && !TryPreserveLegacyV8Save(loadedPath))
         {
             Debug.LogError("[Save] v8 원본 백업에 실패해 v9 마이그레이션을 중단했습니다. 기존 파일은 변경하지 않습니다.");
+            return;
+        }
+        if (data.save_version == 9 && !TryPreserveLegacyV9Save(loadedPath))
+        {
+            Debug.LogError("[Save] v9 원본 백업에 실패해 v10 마이그레이션을 중단했습니다. 기존 파일은 변경하지 않습니다.");
             return;
         }
         Restore(data);
@@ -306,6 +313,23 @@ public static class M5SaveService
         }
     }
 
+    private static bool TryPreserveLegacyV9Save(string sourcePath)
+    {
+        try
+        {
+            Directory.CreateDirectory(SaveDirectory);
+            if (File.Exists(LegacyV9BackupPath)) return true;
+            File.Copy(sourcePath, LegacyV9BackupPath, false);
+            Debug.Log($"[Save] v9 원본을 별도 백업으로 보존했습니다: {LegacyV9BackupPath}");
+            return true;
+        }
+        catch (Exception exception)
+        {
+            Debug.LogError($"[Save] v9 원본 백업 실패: {LegacyV9BackupPath}\n{exception.Message}");
+            return false;
+        }
+    }
+
     private static SaveData TryRead(string path)
     {
         if (!File.Exists(path)) return null;
@@ -415,6 +439,10 @@ public static class M5SaveService
             return null;
         }
         var item = new LootItemInstance(definition, instanceId, context.SaveVersion >= 5 && saved.found_in_raid);
+        if (definition.Id == M12EconomyConfig.ReusablePotionId)
+            item.RemainingCharges = context.SaveVersion >= 10
+                ? Mathf.Clamp(saved.remaining_charges, 0, M12EconomyConfig.ReusablePotionMaxCharges)
+                : M12EconomyConfig.ReusablePotionMaxCharges;
         if (definition.Type != LootItemType.Bag) return item;
 
         int currentDepth = bagDepth + 1;
@@ -576,6 +604,7 @@ public static class M5SaveService
             x = placement?.X ?? 0,
             y = placement?.Y ?? 0,
             rotated = placement?.Rotated ?? false
+            ,remaining_charges = item.RemainingCharges
         };
         if (item.Definition.Type == LootItemType.Bag && item.BagGrid != null)
         {
@@ -664,6 +693,7 @@ public static class M5SaveService
         public bool rotated;
         public bool found_in_raid;
         public string parent_id;
+        public int remaining_charges = -1;
     }
 
     private sealed class RestoreContext

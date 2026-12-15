@@ -89,6 +89,7 @@ public sealed class LootingPanel : MonoBehaviour
         if (instance == null || item == null || instance.container == null || instance.player == null) return false;
         bool spent = instance.player.TryPerformTimedAction(TickCost.PickUp, "LootTakeToProtectedPocket", () =>
         {
+            if (item.Definition?.Id == M12EconomyConfig.ReusablePotionId && LootRuntimeState.HasOwnedReusablePotion()) return false;
             if (!LootRuntimeState.IsProtectedPocketAllowed(item)) return false;
             if (!LootRuntimeState.ProtectedPocket.CanPlace(item, x, y, rotated)) return false;
             if (!instance.container.TryRemove(item.InstanceId, out _)) return false;

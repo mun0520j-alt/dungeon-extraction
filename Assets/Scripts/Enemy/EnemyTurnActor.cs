@@ -788,7 +788,8 @@ public partial class EnemyTurnActor : MonoBehaviour, ITurnActor
         if (m10Definition == null || m10Definition.PotionDropChance <= 0f) return;
         int seed = currentCell.x * 92837111 ^ currentCell.y * 689287499 ^ ExpeditionSession.CurrentFloor * 19349663;
         var rng = new System.Random(seed);
-        float chance = m10Definition.PotionDropChance * (isNightEnemy ? M11TimeConfig.NightPotionDropPercent / 100f : 1f);
+        float chance = m10Definition.PotionDropChance * M12EconomyConfig.PotionDropMultiplier
+            * (isNightEnemy ? M11TimeConfig.NightPotionDropPercent / 100f : 1f);
         if (rng.NextDouble() >= chance) return;
         string itemId = m10Definition.IsElite || string.Equals(m10Definition.Tier, "boss", System.StringComparison.OrdinalIgnoreCase)
             ? (ExpeditionSession.CurrentFloor >= 8 ? "potion_large" : "potion_medium") : "potion_small";

@@ -34,3 +34,4 @@ escape_scroll,탈출 스크롤,Consumable,Normal,0,0,0,0,scroll_01h,0,15,1,1,0,0
 potion_small,소형 힐 포션,Consumable,Normal,0,0,0,0,,70,10,1,1,0,0
 potion_medium,중형 힐 포션,Consumable,Rare,0,0,0,0,,35,30,1,2,0,0
 potion_large,대형 힐 포션,Consumable,Epic,0,0,0,0,,15,80,2,2,0,0
+potion_reusable,다회용 힐 포션,Consumable,Epic,0,0,0,0,,0,188,2,2,0,0

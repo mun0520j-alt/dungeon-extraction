@@ -131,3 +131,14 @@
 - `m10_floor_spawns.csv`: `archer_id`, `archer_count`를 사용한다. `archer_count`는 일반 몹 슬롯 중 마지막 몇 자리를 궁수로 바꿀지 나타내며 `normal_count`를 넘을 수 없다. 열이 없거나 빈 과거 CSV는 `archer_id`가 있으면 1, 없으면 0으로 호환한다. 현재 3·4·6·7·8·9층은 일반 3마리 중 궁수 2마리다.
 - 세이브 v9는 상인별 우호도·레벨을 저장하고, v8 공용 우호도는 기존 퀘스트를 이어받은 방어구상으로 이관하며 `save_v8.bak`을 보존한다.
 
+# M12 경제 설정 — `m12_economy.csv`
+
+| 키 | 의미 |
+| --- | --- |
+| `xp_floor_1`~`xp_floor_10` | 층별 처치 XP 배율. 심야 등 기존 배율과 곱한다. |
+| `potion_drop_multiplier` | 몬스터 포션 확률과 상자 포션 가중치 전역 배율 |
+| `potion_small_stock`~`potion_large_stock` | 잡화상 포션 재고. 원정 복귀 시 보충 |
+| `reusable_potion_max_charges` | 다회용 포션 최대 사용 횟수 |
+| `reusable_potion_purchase_price` | 다회용 포션 최초 구매가 |
+| `reusable_potion_recharge_numerator`, `reusable_potion_recharge_denominator` | 완충 비용을 구매가의 분수로 계산 |
+

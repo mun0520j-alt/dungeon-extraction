@@ -87,6 +87,8 @@ public static partial class LootRuntimeState
     public static bool TryAddToRunBag(LootItemInstance item)
     {
         if (item == null) return Fail("공간 부족");
+        if (item.Definition?.Id == M12EconomyConfig.ReusablePotionId && HasOwnedReusablePotion())
+            return Fail("다회용 포션은 한 번에 1개만 소지할 수 있습니다.");
         if (ExpeditionSession.IsActive && RunNestedCountAfterTakingToRunBag(item) + 1 > M11PouchConfig.CarryLimit)
             return Fail(RunNestedLimitReason);
         if (!runBagGrid.TryAutoPlace(item, out _)) return Fail("공간 부족");
@@ -555,9 +557,13 @@ public static partial class LootRuntimeState
         if (!IsMerchantPurchaseItem(definition)) return Fail("상인이 판매하지 않는 아이템입니다.");
 
         bool escapeScroll = string.Equals(definition.Id, "escape_scroll", StringComparison.Ordinal);
-        int price = GetPurchasePrice(definition);
+        if (itemId == M12EconomyConfig.ReusablePotionId && HasOwnedReusablePotion())
+            return Fail("다회용 포션은 한 번에 1개만 소지할 수 있습니다.");
+        int price = itemId == M12EconomyConfig.ReusablePotionId
+            ? M12EconomyConfig.ReusablePotionPurchasePrice : GetPurchasePrice(definition);
         if (Gold < price) return Fail("Gold가 부족합니다.");
         if (escapeScroll && !TryConsumeEscapeScrollPurchaseStock()) return false;
+        if (!TryConsumeM12PotionStock(itemId)) return false;
 
         Gold -= price;
         StoreIncomingItem(new LootItemInstance(definition));
@@ -648,13 +654,14 @@ public static partial class LootRuntimeState
         PurgeExpeditionScrolls(runBagGrid);
         EndM11Run();
         runBag.RemoveAll(item => item != null && item.IsExpeditionBound);
-        if (result == ExpeditionResult.Escaped) return;
+        if (result == ExpeditionResult.Escaped) { RefillM12PotionStock(); return; }
         runBag.Clear();
         runBagGrid = new LootGridModel(BaseBagGridWidth, BaseBagGridHeight);
         equippedLoot.Clear();
         unequippedBasicSlots.Clear();
         EquippedBagCapacityBonus = 0;
         HasBasicLoadout = false;
+        RefillM12PotionStock();
         Changed?.Invoke();
     }
 

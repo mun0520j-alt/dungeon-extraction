@@ -353,6 +353,8 @@ public sealed class LootGridView : MonoBehaviour
         LootItemData data = item.Item.Definition;
         tooltip.text = $"{data.Name} [{data.Rarity}]\n크기 {data.GridWidth}×{data.GridHeight}"
             + $"\n공격 +{data.AttackBonus} / 방어 +{data.DefenseBonus} / HP +{data.HPBonus}"
+            + (data.Id == M12EconomyConfig.ReusablePotionId
+                ? $"\n충전 {Mathf.Max(0, item.Item.RemainingCharges)}/{M12EconomyConfig.ReusablePotionMaxCharges}" : string.Empty)
             + (item.Item.IsFoundInRaid ? "\n인레이드" : string.Empty)
             + (item.Item.IsExpeditionBound ? "\n원정 종료 시 사라짐" : string.Empty)
             + (LootRuntimeState.IsInsured(item.Item.InstanceId) ? "\n보험됨" : string.Empty);
