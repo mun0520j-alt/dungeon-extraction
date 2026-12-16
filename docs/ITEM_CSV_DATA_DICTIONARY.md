@@ -150,3 +150,10 @@
 - `event_chance`, `slip_chance`, `mud_max`, `climate_tile_min/max`, `frost_interval`: 비·미끄러짐·진흙·물/불·동상 임시 수치.
 - `items.csv`의 `Accessory`는 기존 `Ring1`·`Ring2`·`Necklace` 슬롯에 장착된다. 현재 `accessory_waterproof_ring`, `accessory_warm_necklace` 2종이다.
 
+## M12 방 조사 설정 — `m12_room_survey.csv`
+
+- `survey_ticks`: 방 중앙 조사 비용.
+- `secret_room_chance`: 비보스층당 비밀 보상 방 계획 확률.
+- `secret_chest_min/max`: 발견 시 보상 상자 수.
+- `secret_loot_floor_bonus`: 비밀 방 상자의 등급 테이블 조회 층 보정(표시 층은 그대로).
+

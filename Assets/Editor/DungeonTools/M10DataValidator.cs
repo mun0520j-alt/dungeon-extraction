@@ -268,8 +268,11 @@ public static class M10DataValidator
                 && season.MudMax >= 0 && season.ClimateTileMax >= season.ClimateTileMin;
         ok &= LootItemDatabase.FindById("accessory_warm_necklace")?.Type == LootItemType.Accessory
             && LootItemDatabase.FindById("accessory_waterproof_ring")?.Type == LootItemType.Accessory;
+        ok &= M12RoomSurveyConfig.SurveyTicks > 0f && M12RoomSurveyConfig.SecretChance >= 0f
+            && M12RoomSurveyConfig.SecretChance <= 1f && M12RoomSurveyConfig.ChestMin >= 1
+            && M12RoomSurveyConfig.ChestMax >= M12RoomSurveyConfig.ChestMin;
         if (!ok) throw new InvalidOperationException("M12 economy validation failed.");
-        Debug.Log("[M12 Validation] PASS — 경제·계절 4종·계절 배율·환경 타일 상한·장신구 2종 확인.");
+        Debug.Log("[M12 Validation] PASS — 경제·계절 4종·환경 타일·장신구 2종·방 조사/비밀 방 수치 확인.");
     }
 
     private static void LogMatchup(string label, int level, string weaponId, string shieldId, string armorId, string enemyId)

@@ -1,5 +1,12 @@
 # 코드 리뷰 & 기술부채 로그 (Code Review Log)
 
+## 2026-12-16 — 리뷰 대상: M12 방 조사·비밀 보상 방
+
+- 기존 `FloorLayout`과 `DungeonRoomRegistry`에 조사 시점의 비밀 방 청크를 등록해 이동 판정·Room ID·지도 연결이 같은 데이터를 사용한다.
+- 비밀 방 위치·보상 수는 Run Seed와 층 Seed에서 결정하며 보스층은 계획 단계에서 제외한다.
+- 지도는 방문(`visited`)과 조사 미리보기(`surveyedPreview`)를 분리해 미방문 방은 흐리게 표시하고 Enemy 정보는 캐시하지 않는다.
+- E 입력은 문·상자·더미·계단을 먼저 검사하고, 조사 수치와 비밀 방 확률은 `m12_room_survey.csv`가 소유한다.
+
 ## 2026-12-15 — 리뷰 대상: M12 계절·장신구
 
 - 영구 계절 카운터는 `M12SeasonState`, 층별 환경 타일은 씬 수명 `M12SeasonFloorEffects`, 수치는 `m12_seasons.csv`가 각각 소유한다.
