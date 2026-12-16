@@ -142,3 +142,11 @@
 | `reusable_potion_purchase_price` | 다회용 포션 최초 구매가 |
 | `reusable_potion_recharge_numerator`, `reusable_potion_recharge_denominator` | 완충 비용을 구매가의 분수로 계산 |
 
+## M12 계절 설정 — `m12_seasons.csv`
+
+- `season_id`, `display_name`, `icon`, `duration_ticks`: 계절 ID·표시·전환 주기.
+- `enemy_attack_multiplier`, `enemy_hp_multiplier`, `player_damage_multiplier`, `drop_multiplier`: 계절 전투·드롭 배율.
+- `tint_r/g/b`: Enemy와 맵에 곱하는 계절 색조.
+- `event_chance`, `slip_chance`, `mud_max`, `climate_tile_min/max`, `frost_interval`: 비·미끄러짐·진흙·물/불·동상 임시 수치.
+- `items.csv`의 `Accessory`는 기존 `Ring1`·`Ring2`·`Necklace` 슬롯에 장착된다. 현재 `accessory_waterproof_ring`, `accessory_warm_necklace` 2종이다.
+

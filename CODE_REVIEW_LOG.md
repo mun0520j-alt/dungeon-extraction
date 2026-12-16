@@ -1,5 +1,12 @@
 # 코드 리뷰 & 기술부채 로그 (Code Review Log)
 
+## 2026-12-15 — 리뷰 대상: M12 계절·장신구
+
+- 영구 계절 카운터는 `M12SeasonState`, 층별 환경 타일은 씬 수명 `M12SeasonFloorEffects`, 수치는 `m12_seasons.csv`가 각각 소유한다.
+- 이동 비용 합성은 Player 이동 완료 지점 한 곳에서 진흙·동상·미끄러짐 순으로 처리하고 공격 비용은 변경하지 않았다.
+- 장신구는 아이템 타입당 하나인 기존 장비 딕셔너리에 억지로 넣지 않고 `EquipmentSlotType`별 별도 상태로 저장해 반지 2칸을 보존한다.
+- 계절 색조는 본체 SpriteRenderer에만 곱하고 엘리트·심야 외곽선은 별도 렌더러를 유지한다. Play에서 색 대비와 빗줄기 가독성 확인이 필요하다.
+
 ## 2026-12-01 — 리뷰 대상: BUG-055 강제 종료 MIA 저장 순서
 
 - `PrepareForExpedition`의 MIA 마커를 `BeginNewRun`보다 먼저 쓰면 장비·포션 지급 `Changed`가 비활성 원정 자동 저장으로 덮어쓴다.
