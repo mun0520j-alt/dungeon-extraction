@@ -85,6 +85,9 @@ public class PlayerEquipment : MonoBehaviour
         ApplyLootSlot(LootItemType.Shield, EquipmentSlotType.OffHandShield);
         ApplyLootSlot(LootItemType.Armor, EquipmentSlotType.Armor);
         ApplyLootSlot(LootItemType.Bag, EquipmentSlotType.Bag);
+        ApplyAccessorySlot(EquipmentSlotType.Ring1);
+        ApplyAccessorySlot(EquipmentSlotType.Ring2);
+        ApplyAccessorySlot(EquipmentSlotType.Necklace);
         RecalculateBonuses();
         OnEquipmentChanged?.Invoke();
     }
@@ -114,6 +117,19 @@ public class PlayerEquipment : MonoBehaviour
         equippedItems[slot] = adapter;
     }
 
+    private void ApplyAccessorySlot(EquipmentSlotType slot)
+    {
+        LootItemInstance loot = LootRuntimeState.GetEquippedAccessory(slot);
+        if (loot == null) { equippedItems.Remove(slot); return; }
+        if (!lootAdapters.TryGetValue(loot.InstanceId, out EquipmentItemDefinition adapter))
+        {
+            adapter = ScriptableObject.CreateInstance<EquipmentItemDefinition>();
+            adapter.itemName = loot.Definition.Name; adapter.slotType = slot;
+            lootAdapters[loot.InstanceId] = adapter; fallbackColors[adapter] = Color.white;
+        }
+        equippedItems[slot] = adapter;
+    }
+
     // 슬롯 하나에 아이템을 장착(또는 교체)한다 — 같은 슬롯에 이미 있던 건 그냥 덮어써서 버려진다
     // (인벤토리로 돌아가는 "해제" 개념은 아직 범위 밖, ITEM_SYSTEM_DESIGN.md 9장 미정 항목과 연동).
     public void Equip(EquipmentItemDefinition item)
@@ -132,6 +148,8 @@ public class PlayerEquipment : MonoBehaviour
 
     public bool TryUnequip(EquipmentSlotType slot)
     {
+        if (slot == EquipmentSlotType.Ring1 || slot == EquipmentSlotType.Ring2 || slot == EquipmentSlotType.Necklace)
+            return LootRuntimeState.TryUnequipAccessory(slot, !ExpeditionSession.IsActive);
         if (!TryGetLootType(slot, out var type) || !equippedItems.TryGetValue(slot, out var current) || current == null) return false;
         if (LootRuntimeState.GetEquipped(type) != null) return LootRuntimeState.TryUnequipToBag(type);
 

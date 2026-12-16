@@ -50,6 +50,10 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
     {
         GUILayout.BeginArea(area, GUI.skin.box);
         GUILayout.Label("원정 설정");
+        M12SeasonDefinition season = M12SeasonConfig.Get(M12SeasonState.CurrentSeason);
+        GUILayout.Label($"{season.Icon} {season.DisplayName} · 다음 계절까지 {Mathf.CeilToInt(M12SeasonState.RemainingTicks):N0} Tick");
+        string seasonNotice = M12SeasonState.ConsumeNotice();
+        if (!string.IsNullOrEmpty(seasonNotice)) notice = seasonNotice;
         if (M11EclipseState.AltarUnlocked)
         {
             GUILayout.Label("월식의 제단");

@@ -62,7 +62,10 @@ public sealed class M11NightPresentation : MonoBehaviour
                 if (tilemap == null || tilemap.name.IndexOf("Fog", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
                 if (!tilemapColors.ContainsKey(tilemap)) tilemapColors[tilemap] = tilemap.color;
                 Color original = tilemapColors[tilemap];
-                Color tinted = Color.Lerp(original, M11TimeConfig.TwilightWorldTint, strength);
+                Color seasonal = original * M12SeasonState.Active.Tint;
+                M12SeasonFloorEffects effects = FindFirstObjectByType<M12SeasonFloorEffects>();
+                if (effects != null && effects.IsRaining) seasonal = Color.Lerp(seasonal, new Color(0.16f, 0.28f, 0.5f, seasonal.a), 0.18f);
+                Color tinted = Color.Lerp(seasonal, M11TimeConfig.TwilightWorldTint, strength);
                 tinted.a = original.a;
                 tilemap.color = tinted;
             }
@@ -119,6 +122,16 @@ public sealed class M11NightPresentation : MonoBehaviour
 
     private void OnGUI()
     {
+        M12SeasonFloorEffects rain = FindFirstObjectByType<M12SeasonFloorEffects>();
+        if (rain != null && rain.IsRaining)
+        {
+            Color oldRain = GUI.color;
+            GUI.color = new Color(0.52f, 0.72f, 1f, 0.20f);
+            float offset = (Time.unscaledTime * 180f) % 42f;
+            for (float x = -Screen.height; x < Screen.width; x += 42f)
+                GUI.DrawTexture(new Rect(x + offset, 0f, 2f, Screen.height), Texture2D.whiteTexture);
+            GUI.color = oldRain;
+        }
         if (blackoutAlpha > 0f)
         {
             Color old = GUI.color;

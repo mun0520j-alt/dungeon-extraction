@@ -370,6 +370,7 @@ public static class M5SaveService
                 RestoreBasicSlots(data.unequipped_basic_slots),
                 data.has_basic_loadout,
                 data.gold);
+            LootRuntimeState.RestoreAccessories(RestoreItems(data.accessory_equipped, context, bagDepth: 0));
             var restoredTemporary = RestoreItems(data.temporary_storage, context, bagDepth: 0);
             restoredTemporary.AddRange(context.Overflow);
             LootRuntimeState.RestoreM9Storage(restoredStash, restoredTemporary);
@@ -380,6 +381,7 @@ public static class M5SaveService
                 RestoreGridItems(data.protected_pocket, context, bagDepth: 0, placementSupported: data.save_version >= 8),
                 data.protected_pocket_tier <= 0 ? 1 : data.protected_pocket_tier);
             M11EclipseState.RestorePersistent(data.eclipse_altar_unlocked, data.eclipse_altar_enabled);
+            M12SeasonState.Restore(data.save_version >= 10 ? data.season : 0, data.save_version >= 10 ? data.season_ticks : 0f);
             currentSettings = data.settings != null ? data.settings.Normalized() : SaveSettings.Default();
         }
         finally
@@ -531,6 +533,7 @@ public static class M5SaveService
             temporary_storage = SaveItems(LootRuntimeState.PersistentTemporaryItems()),
             run_bag = includeExpeditionItems && !equippedBagOwnsRunBag ? SaveRunBagItems() : new List<SavedItem>(),
             equipped = includeExpeditionItems ? SaveItems(LootRuntimeState.EquippedLoot.Values) : new List<SavedItem>(),
+            accessory_equipped = includeExpeditionItems ? SaveItems(LootRuntimeState.EquippedAccessories.Values) : new List<SavedItem>(),
             has_basic_loadout = includeExpeditionItems && LootRuntimeState.HasBasicLoadout,
             unequipped_basic_slots = includeExpeditionItems
                 ? Enum.GetValues(typeof(LootItemType)).Cast<LootItemType>()
@@ -552,6 +555,8 @@ public static class M5SaveService
             ,protected_pocket_tier = LootRuntimeState.ProtectedPocketTier
             ,eclipse_altar_unlocked = M11EclipseState.AltarUnlocked
             ,eclipse_altar_enabled = M11EclipseState.AltarEnabled
+            ,season = (int)M12SeasonState.CurrentSeason
+            ,season_ticks = M12SeasonState.AccumulatedTicks
         };
     }
 
@@ -666,6 +671,7 @@ public static class M5SaveService
         public List<SavedItem> temporary_storage = new List<SavedItem>();
         public List<SavedItem> run_bag = new List<SavedItem>();
         public List<SavedItem> equipped = new List<SavedItem>();
+        public List<SavedItem> accessory_equipped = new List<SavedItem>();
         public List<SavedItem> bag_contents = new List<SavedItem>();
         public bool has_basic_loadout;
         public List<string> unequipped_basic_slots = new List<string>();
@@ -681,6 +687,8 @@ public static class M5SaveService
         public int protected_pocket_tier = 1;
         public bool eclipse_altar_unlocked;
         public bool eclipse_altar_enabled;
+        public int season;
+        public float season_ticks;
     }
 
     [Serializable]

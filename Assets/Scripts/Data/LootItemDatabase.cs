@@ -83,10 +83,17 @@ public static class LootItemDatabase
         for (int value = (int)rarity; value >= (int)LootRarity.Normal; value--)
         {
             LootRarity fallback = (LootRarity)value;
-            var candidates = items.Where(item => item.Rarity == fallback && item.DropWeight > 0).ToList();
+            var candidates = items.Where(item => item.Rarity == fallback && item.DropWeight > 0 && IsAvailableInCurrentSeason(item)).ToList();
             if (candidates.Count > 0) return candidates;
         }
         return new List<LootItemData>();
+    }
+
+    private static bool IsAvailableInCurrentSeason(LootItemData item)
+    {
+        if (item == null || !item.Id.StartsWith("season_", StringComparison.Ordinal)) return true;
+        string prefix = $"season_{M12SeasonState.ActiveSeason.ToString().ToLowerInvariant()}_";
+        return item.Id.StartsWith(prefix, StringComparison.Ordinal);
     }
 
     public static LootRarity RollRarity(int floor, System.Random rng)

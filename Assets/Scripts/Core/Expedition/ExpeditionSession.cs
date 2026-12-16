@@ -35,6 +35,7 @@ public static class ExpeditionSession
         ExpeditionRunRecord.BeginRun();
         M10RunProgression.BeginRun();
         M11EclipseState.BeginRun();
+        M12SeasonState.BeginRun();
         IsActive = true;
         CurrentFloor = FirstFloor;
         ElapsedTicks = 0f;
@@ -82,6 +83,7 @@ public static class ExpeditionSession
 
         var carriedItems = new List<LootItemInstance>(LootRuntimeState.RunBag);
         carriedItems.AddRange(LootRuntimeState.EquippedLoot.Values);
+        carriedItems.AddRange(LootRuntimeState.EquippedAccessories.Values);
         ExpeditionRunSnapshot run = ExpeditionRunRecord.Complete(result, CurrentFloor, ElapsedTicks);
 
         LastResult = new ExpeditionResultData
@@ -95,6 +97,7 @@ public static class ExpeditionSession
         bool scrollShopWasUnlocked = LootRuntimeState.IsEscapeScrollShopUnlocked;
         QuestRuntimeState.RecordExpeditionCompleted(run, carriedItems);
         M11EclipseState.ResolveRun(result);
+        M12SeasonState.ResolveRun(ElapsedTicks);
         LootRuntimeState.RecordExpeditionTicksForEscapeScrollShop(ElapsedTicks, scrollShopWasUnlocked);
         LootRuntimeState.ResolveRun(result);
         M10RunProgression.EndRun();

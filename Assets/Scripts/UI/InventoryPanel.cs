@@ -309,7 +309,8 @@ public class InventoryPanel : MonoBehaviour
     {
         return slot == EquipmentSlotType.MainWeapon1 || slot == EquipmentSlotType.MainWeapon2
             || slot == EquipmentSlotType.OffHandShield || slot == EquipmentSlotType.Armor
-            || slot == EquipmentSlotType.Bag;
+            || slot == EquipmentSlotType.Bag || slot == EquipmentSlotType.Ring1
+            || slot == EquipmentSlotType.Ring2 || slot == EquipmentSlotType.Necklace;
     }
 
     private Button EnsureUnequipButton(Transform row, EquipmentSlotType slot)

@@ -109,7 +109,14 @@ public class DungeonClockDisplay : MonoBehaviour
         {
             bool night = dungeonClock.IsNight;
             bool twilight = !night && dungeonClock.ElapsedTicks >= M11TimeConfig.TwilightStartTicks;
-            periodText.text = night ? M11TimeConfig.NightLabel : twilight ? M11TimeConfig.TwilightLabel : string.Empty;
+            string timeLabel = night ? M11TimeConfig.NightLabel : twilight ? M11TimeConfig.TwilightLabel : string.Empty;
+            M12SeasonDefinition season = M12SeasonState.Active;
+            string status = string.Empty;
+            M12SeasonFloorEffects effects = FindFirstObjectByType<M12SeasonFloorEffects>();
+            if (effects != null && effects.IsRaining) status = " · 비";
+            else if (M12SeasonState.ActiveSeason == M12Season.Summer && M12SeasonState.ConsecutiveMoves > 30) status = " · 화상";
+            else if (M12SeasonState.ActiveSeason == M12Season.Winter && M12SeasonState.FrostStage > 0) status = $" · 동상 {M12SeasonState.FrostStage}";
+            periodText.text = (string.IsNullOrEmpty(timeLabel) ? $"{season.Icon} {season.DisplayName}" : $"{timeLabel} · {season.Icon} {season.DisplayName}") + status;
             periodText.color = night ? new Color(0.95f, 0.28f, 0.32f, 1f) : new Color(0.66f, 0.72f, 0.92f, 0.9f);
         }
     }

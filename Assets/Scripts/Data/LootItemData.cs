@@ -17,6 +17,7 @@ public enum LootItemType
     Bag,
     Junk,
     Consumable
+    ,Accessory
 }
 
 [Serializable]

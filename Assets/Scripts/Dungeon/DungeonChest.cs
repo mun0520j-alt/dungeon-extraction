@@ -135,6 +135,8 @@ public sealed class DungeonChest : MonoBehaviour, ILootContainer
 
         var rng = new System.Random(lootSeed);
         int count = M11TimeConfig.RollChestItemCount(rng, DungeonClock.IsNightNow);
+        if (M12SeasonState.ActiveSeason == M12Season.Autumn
+            && rng.NextDouble() < M12SeasonState.Active.DropMultiplier - 1f) count++;
         for (int i = 0; i < count; i++)
         {
             LootItemData definition = LootItemDatabase.RollForChest(floorNumber, rng);

@@ -58,6 +58,7 @@ public static partial class LootRuntimeState
         stash.Clear();
         stashGrid = null;
         equippedLoot.Clear();
+        equippedAccessories.Clear();
         unequippedBasicSlots.Clear();
         EquippedBagCapacityBonus = 0;
         HasBasicLoadout = false;
@@ -139,6 +140,7 @@ public static partial class LootRuntimeState
     {
         var item = FindCarriedByInstanceId(instanceId);
         if (item?.Definition == null) return Fail("장착할 아이템을 찾을 수 없습니다.");
+        if (item.Definition.Type == LootItemType.Accessory) return TryEquipAccessoryFromRunBag(instanceId);
         if (item.Definition.Type == LootItemType.Junk || item.Definition.Type == LootItemType.Consumable) return Fail("이 아이템은 장착할 수 없습니다.");
         if (item.Definition.Type == LootItemType.Bag) return TryEquipBagFromRunBag(item);
         LootItemInstance sourceParent = FindRunParentBag(instanceId);
@@ -297,6 +299,7 @@ public static partial class LootRuntimeState
         if (item?.Definition == null || sourceGrid == null)
             return Fail("장착할 아이템을 찾을 수 없습니다.");
         LootItemType type = item.Definition.Type;
+        if (type == LootItemType.Accessory) return TryEquipAccessoryFromLoot(item, sourceGrid);
         if (type == LootItemType.Bag) return TryEquipBagFromLootContainer(item, sourceGrid);
         if (type == LootItemType.Junk || type == LootItemType.Consumable)
             return Fail("이 아이템은 장착할 수 없습니다.");
@@ -461,6 +464,7 @@ public static partial class LootRuntimeState
     {
         var item = FindStoredItemRecursive(instanceId);
         if (item?.Definition == null) return Fail("장착할 아이템을 찾을 수 없습니다.");
+        if (item.Definition.Type == LootItemType.Accessory) return TryEquipAccessoryFromStash(instanceId);
         if (item.Definition.Type == LootItemType.Junk || item.Definition.Type == LootItemType.Consumable) return Fail("이 아이템은 장착할 수 없습니다.");
         if (item.Definition.Type == LootItemType.Bag)
         {
@@ -496,6 +500,7 @@ public static partial class LootRuntimeState
     {
         var item = FindCarriedByInstanceId(instanceId);
         if (item?.Definition == null) return Fail("장착할 아이템을 찾을 수 없습니다.");
+        if (item.Definition.Type == LootItemType.Accessory) return TryEquipAccessoryFromRunBag(instanceId);
         if (item.Definition.Type == LootItemType.Junk || item.Definition.Type == LootItemType.Consumable) return Fail("이 아이템은 장착할 수 없습니다.");
         if (item.Definition.Type == LootItemType.Bag)
         {
@@ -658,6 +663,7 @@ public static partial class LootRuntimeState
         runBag.Clear();
         runBagGrid = new LootGridModel(BaseBagGridWidth, BaseBagGridHeight);
         equippedLoot.Clear();
+        equippedAccessories.Clear();
         unequippedBasicSlots.Clear();
         EquippedBagCapacityBonus = 0;
         HasBasicLoadout = false;
@@ -688,11 +694,11 @@ public static partial class LootRuntimeState
     {
         if (item?.Definition == null || item.Definition.Id.StartsWith("basic_", StringComparison.Ordinal)) return false;
         LootItemType type = item.Definition.Type;
-        return type == LootItemType.Weapon || type == LootItemType.Shield || type == LootItemType.Armor || type == LootItemType.Bag;
+        return type == LootItemType.Weapon || type == LootItemType.Shield || type == LootItemType.Armor || type == LootItemType.Bag || type == LootItemType.Accessory;
     }
 
     public static IEnumerable<LootItemInstance> InsurableCandidates =>
-        equippedLoot.Values.Concat(runBag).Where(item => IsInsurable(item) && !IsInsured(item.InstanceId));
+        equippedLoot.Values.Concat(equippedAccessories.Values).Concat(runBag).Where(item => IsInsurable(item) && !IsInsured(item.InstanceId));
 
     public static int SelectedInsurancePremium => InsurableCandidates
         .Where(item => insuranceSelection.Contains(item.InstanceId))
@@ -771,7 +777,7 @@ public static partial class LootRuntimeState
     // MIA·8층 이상: 잃은 보험 장비는 반환 없이 보험만 종료. 판정을 받은 장비의 보험은 끝난다(반환품은 보험 없음).
     private static void ResolveCurrentInsurance(ExpeditionResult result, int reachedFloor)
     {
-        var carried = new HashSet<string>(equippedLoot.Values.Where(item => item != null).Select(item => item.InstanceId)
+        var carried = new HashSet<string>(equippedLoot.Values.Concat(equippedAccessories.Values).Where(item => item != null).Select(item => item.InstanceId)
             .Concat(EnumerateCarriedIdsRecursive())); // 하위 가방 안 장비도 가지고 있던 것으로 본다 (결정 41)
         bool eligibleResult = result != ExpeditionResult.MIA && reachedFloor < 8;
         foreach (string instanceId in insuredThisRun.ToArray())
@@ -819,7 +825,7 @@ public static partial class LootRuntimeState
     // 다음 실행 MIA 처리 등으로 사라진 장비의 보험을 반환 없이 정리한다. 남아 있는 보험 장비는 유지한다.
     public static void ClearConfirmedInsuranceWithoutReturn()
     {
-        var existing = new HashSet<string>(equippedLoot.Values.Concat(runBag).Concat(stash)
+        var existing = new HashSet<string>(equippedLoot.Values.Concat(equippedAccessories.Values).Concat(runBag).Concat(stash)
             .Where(item => item != null).Select(item => item.InstanceId));
         foreach (string instanceId in insuredThisRun.ToArray())
         {

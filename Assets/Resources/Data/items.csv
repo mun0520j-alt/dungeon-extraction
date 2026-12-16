@@ -30,8 +30,15 @@ junk_small_gem,작은 보석,Junk,Rare,0,0,0,0,,50,60,1,1,0,0
 junk_old_relic,오래된 성물,Junk,Epic,0,0,0,0,,50,120,2,1,0,0
 junk_crown_shard,금관 조각,Junk,Unique,0,0,0,0,,50,300,1,1,0,0
 junk_orc_seal,오크 왕의 인장,Junk,Legendary,0,0,0,0,,50,750,1,1,0,0
+season_spring_blossom,푸른 새싹 표본,Junk,Normal,0,0,0,0,,35,25,1,1,0,0
+season_summer_ember,태양의 잔불,Junk,Rare,0,0,0,0,,25,55,1,1,0,0
+season_autumn_acorn,황금 도토리,Junk,Normal,0,0,0,0,,35,30,1,1,0,0
+season_autumn_leaf,붉은 단풍 표본,Junk,Rare,0,0,0,0,,25,65,1,1,0,0
+season_winter_crystal,서리 결정,Junk,Epic,0,0,0,0,,20,130,1,1,0,0
 escape_scroll,탈출 스크롤,Consumable,Normal,0,0,0,0,scroll_01h,0,15,1,1,0,0
 potion_small,소형 힐 포션,Consumable,Normal,0,0,0,0,,70,10,1,1,0,0
 potion_medium,중형 힐 포션,Consumable,Rare,0,0,0,0,,35,30,1,2,0,0
 potion_large,대형 힐 포션,Consumable,Epic,0,0,0,0,,15,80,2,2,0,0
 potion_reusable,다회용 힐 포션,Consumable,Epic,0,0,0,0,,0,188,2,2,0,0
+accessory_warm_necklace,온기의 목걸이,Accessory,Rare,0,0,0,0,,0,300,1,1,0,0
+accessory_waterproof_ring,방수 반지,Accessory,Rare,0,0,0,0,,0,250,1,1,0,0

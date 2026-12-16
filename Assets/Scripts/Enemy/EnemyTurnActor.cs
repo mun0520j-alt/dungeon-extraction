@@ -106,15 +106,21 @@ public partial class EnemyTurnActor : MonoBehaviour, ITurnActor
         isElite = definition?.IsElite ?? false;
         eliteScrollDropChance = Mathf.Clamp01(definition?.ScrollDropChance ?? 0f);
         bossAoeFinalDamage = M10DungeonConfig.BossAoeFinalDamage;
+        M12SeasonDefinition season = M12SeasonState.Active;
+        maxHP = Mathf.Max(1, Mathf.RoundToInt(maxHP * season.EnemyHPMultiplier));
+        currentHP = maxHP;
+        attackPower = Mathf.Max(1, Mathf.RoundToInt(attackPower * season.EnemyAttackMultiplier));
+        SpriteRenderer seasonalBody = spriteRenderer != null ? spriteRenderer : GetComponentInChildren<SpriteRenderer>();
+        if (seasonalBody != null) seasonalBody.color *= season.Tint;
         if (isElite)
         {
-            SpriteRenderer body = spriteRenderer != null ? spriteRenderer : GetComponentInChildren<SpriteRenderer>();
+            SpriteRenderer body = seasonalBody;
             if (body != null)
             {
-                body.color = M10DungeonConfig.EliteTint;
                 EliteSpriteOutline.Attach(body, M10DungeonConfig.EliteOutlineColor, M10DungeonConfig.EliteOutlinePixels);
             }
         }
+        healthBar?.SetFill(1f);
         ConfigureArcherVisual();
     }
 
@@ -200,7 +206,7 @@ public partial class EnemyTurnActor : MonoBehaviour, ITurnActor
         attackPower = Mathf.Max(1, Mathf.RoundToInt(attackPower * pct / 100f));
         if (spriteRenderer != null)
         {
-            spriteRenderer.color = M11TimeConfig.NightTint;
+            spriteRenderer.color = M11TimeConfig.NightTint * M12SeasonState.Active.Tint;
             EliteSpriteOutline.AttachPulsing(spriteRenderer, M11TimeConfig.NightOutlineColor,
                 M11TimeConfig.NightOutlinePixels, M11TimeConfig.NightOutlinePulseSeconds);
         }

@@ -105,6 +105,29 @@ public sealed partial class ExpeditionDebugCommands
             GUILayout.Label(M10RunProgression.IsHealing
                 ? $"포션 회복: {M10RunProgression.ActivePotionId}, 남은 {M10RunProgression.HealingTicksRemaining:0.#} Tick"
                 : "포션 회복: 없음");
+            GUILayout.Label($"M12 계절: {M12SeasonState.Active.DisplayName} · 누적 {M12SeasonState.AccumulatedTicks:0} · 연속 이동 {M12SeasonState.ConsecutiveMoves} · 동상 {M12SeasonState.FrostStage}");
+            GUILayout.BeginHorizontal();
+            foreach (M12Season season in System.Enum.GetValues(typeof(M12Season)))
+            {
+                M12Season targetSeason = season;
+                if (GUILayout.Button(M12SeasonConfig.Get(season).DisplayName))
+                {
+                    M3MeasurementAutomation.MarkDebugRun();
+                    M12SeasonState.DebugSet(targetSeason, 0f);
+                    M5SaveService.SaveNow();
+                }
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            M12SeasonFloorEffects seasonEffects = FindFirstObjectByType<M12SeasonFloorEffects>();
+            if (GUILayout.Button("비 ON")) { M3MeasurementAutomation.MarkDebugRun(); seasonEffects?.DebugSetRain(true); }
+            if (GUILayout.Button("비 OFF")) { M3MeasurementAutomation.MarkDebugRun(); seasonEffects?.DebugSetRain(false); }
+            for (int stage = 0; stage <= 3; stage++)
+            {
+                int targetStage = stage;
+                if (GUILayout.Button($"동상 {stage}")) { M3MeasurementAutomation.MarkDebugRun(); M12SeasonState.DebugSetFrostStage(targetStage); }
+            }
+            GUILayout.EndHorizontal();
         }
         DrawScrollShopControls();
         GUILayout.Label("M11 월식 QA");

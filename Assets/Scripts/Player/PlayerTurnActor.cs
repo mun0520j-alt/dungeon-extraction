@@ -423,6 +423,7 @@ public class PlayerTurnActor : MonoBehaviour, ITurnActor
 
     private void SpendWaitTick()
     {
+        M12SeasonState.RecordWait();
         consecutiveWaitTicks++;
         bool shouldHeal = consecutiveWaitTicks >= 10;
         if (shouldHeal) consecutiveWaitTicks = 0;
@@ -588,7 +589,7 @@ public class PlayerTurnActor : MonoBehaviour, ITurnActor
         // 좌우 반전 로직을 그대로 재사용한다. 지금까지는 공격해도 캐릭터가 원래 보던 방향 그대로라
         // "누굴 때리는지" 시각적으로 안 와닿는 문제가 있었다(사용자 지적, 2026-09-04).
         UpdateFacingDirection(enemy.CurrentCell - currentCell);
-        enemy.TakeDamage(EffectiveAttackPower);
+        enemy.TakeDamage(Mathf.Max(1, Mathf.RoundToInt(EffectiveAttackPower * M12SeasonState.OutgoingDamageMultiplier)));
         TickManager.Instance.CompleteTurn(this, TickCost.Attack);
     }
 
@@ -974,10 +975,11 @@ public class PlayerTurnActor : MonoBehaviour, ITurnActor
 
         // 논리 이동과 턴 비용을 연출 시작 시점에 먼저 확정한다. TickManager가 즉시 Enemy 턴을
         // 시작하므로 플레이어와 Enemy의 홉 애니메이션이 같은 시간에 재생된다.
+        float movementCost = M12SeasonState.RecordMove(targetCell, FindFirstObjectByType<M12SeasonFloorEffects>(), this);
         currentCell = targetCell;
         isMyTurn = false;
         FogOfWarController.Instance?.UpdateVisibility(currentCell, sightRangeInTiles);
-        TickManager.Instance.CompleteTurn(this, TickCost.PerTileMove);
+        TickManager.Instance.CompleteTurn(this, movementCost);
 
         float t = 0f;
         while (t < hopDuration)

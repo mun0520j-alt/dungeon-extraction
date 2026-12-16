@@ -75,6 +75,9 @@ public class DungeonSceneBootstrapper : MonoBehaviour
 #endif
 
         CreateFloorExit();
+        M12SeasonFloorEffects seasonEffects = gameObject.AddComponent<M12SeasonFloorEffects>();
+        PlayerTurnActor seasonPlayer = PlayerTurnActor.Instance;
+        if (seasonPlayer != null) seasonEffects.Build(seasonPlayer.FloorTilemap, seasonPlayer.WallsTilemap, seasonPlayer.CurrentCell);
 
         Debug.Log($"[DungeonSceneBootstrapper] {ExpeditionSession.CurrentFloor}층 시작 — 누적 {ExpeditionSession.ElapsedTicks:0} Tick.");
     }

@@ -1,0 +1,5 @@
+season_id,display_name,icon,duration_ticks,enemy_attack_multiplier,enemy_hp_multiplier,player_damage_multiplier,drop_multiplier,tint_r,tint_g,tint_b,event_chance,slip_chance,mud_max,climate_tile_min,climate_tile_max,frost_interval,move_multiplier,damage_penalty
+Spring,봄,🌱,30000,1,1,1,1,0.78,0.9,1,0.3,0.05,6,0,0,0,1,0
+Summer,여름,☀,30000,1.1,1,0.9,1,1,0.78,0.72,0,0,0,2,3,0,1,0
+Autumn,가을,🍂,30000,1,1,1,1.1,1,0.75,0.5,0,0,0,0,0,0,1,0
+Winter,겨울,❄,30000,1,1.1,1,1,0.75,0.9,1,0,0,0,2,3,150,1,0

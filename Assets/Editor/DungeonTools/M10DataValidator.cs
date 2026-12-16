@@ -261,8 +261,15 @@ public static class M10DataValidator
             && M12EconomyConfig.PotionStock("potion_medium") == 3
             && M12EconomyConfig.PotionStock("potion_large") == 1
             && Mathf.Approximately(M12EconomyConfig.PotionDropMultiplier, 1.2f);
+        ok &= M12SeasonConfig.All.Count == 4;
+        foreach (M12SeasonDefinition season in M12SeasonConfig.All.Values)
+            ok &= season.DurationTicks > 0f && season.EnemyAttackMultiplier > 0f && season.EnemyHPMultiplier > 0f
+                && season.PlayerDamageMultiplier > 0f && season.DropMultiplier > 0f
+                && season.MudMax >= 0 && season.ClimateTileMax >= season.ClimateTileMin;
+        ok &= LootItemDatabase.FindById("accessory_warm_necklace")?.Type == LootItemType.Accessory
+            && LootItemDatabase.FindById("accessory_waterproof_ring")?.Type == LootItemType.Accessory;
         if (!ok) throw new InvalidOperationException("M12 economy validation failed.");
-        Debug.Log("[M12 Validation] PASS — 층별 XP·포션 재고·드롭 1.2배·다회용 포션 5회/충전 450G 확인.");
+        Debug.Log("[M12 Validation] PASS — 경제·계절 4종·계절 배율·환경 타일 상한·장신구 2종 확인.");
     }
 
     private static void LogMatchup(string label, int level, string weaponId, string shieldId, string armorId, string enemyId)
