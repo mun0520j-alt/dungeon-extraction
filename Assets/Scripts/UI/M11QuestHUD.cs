@@ -71,7 +71,9 @@ public sealed class M11QuestHUD : MonoBehaviour
         GUILayout.BeginVertical(GUI.skin.box);
         string status = state.ObjectiveReady ? "완료 — 영지에서 보상 수령" : quest.Cumulative ? $"{state.Progress}/{quest.TargetCount}" : "진행 중";
         GUILayout.Label($"{quest.Title}    [{status}]", questStyle);
+        QuestIconPresenter.DrawObjective(quest, state);
         GUILayout.Label(quest.Description);
+        QuestIconPresenter.DrawRewards(quest);
         GUILayout.EndVertical();
     }
 

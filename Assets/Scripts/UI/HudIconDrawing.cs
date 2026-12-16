@@ -18,7 +18,16 @@ public enum HudIconKind
     Winter,
     Rain,
     Burn,
-    Frost
+    Frost,
+    Kill,
+    Elite,
+    Boss,
+    Delivery,
+    Timer,
+    FoundInRaid,
+    Reputation,
+    Gold,
+    Check
 }
 
 public static class HudIconDrawing
@@ -44,6 +53,15 @@ public static class HudIconDrawing
             case HudIconKind.Frost: DrawSnow(rect); break;
             case HudIconKind.Rain: DrawRain(rect); break;
             case HudIconKind.Burn: DrawFlame(rect); break;
+            case HudIconKind.Kill: DrawCrossedBlades(rect); break;
+            case HudIconKind.Elite: DrawCrown(rect); break;
+            case HudIconKind.Boss: DrawBoss(rect); break;
+            case HudIconKind.Delivery: DrawPackage(rect); break;
+            case HudIconKind.Timer: DrawTimer(rect); break;
+            case HudIconKind.FoundInRaid: DrawStar(rect); break;
+            case HudIconKind.Reputation: DrawMedal(rect); break;
+            case HudIconKind.Gold: DrawCoin(rect); break;
+            case HudIconKind.Check: DrawCheck(rect); break;
         }
         GUI.color = old;
     }
@@ -167,5 +185,82 @@ public static class HudIconDrawing
         Fill(new Rect(r.x + r.width * .25f, r.y + r.height * .48f, r.width * .50f, r.height * .40f));
         Fill(new Rect(r.x + r.width * .40f, r.y + r.height * .16f, r.width * .26f, r.height * .48f));
         Fill(new Rect(r.x + r.width * .22f, r.y + r.height * .35f, r.width * .22f, r.height * .32f));
+    }
+
+    private static void DrawCrossedBlades(Rect r)
+    {
+        Matrix4x4 old = GUI.matrix;
+        GUIUtility.RotateAroundPivot(45f, r.center);
+        Fill(new Rect(r.center.x - r.width * .07f, r.y + r.height * .10f, r.width * .14f, r.height * .72f));
+        H(r, .72f, r.height * .12f);
+        GUI.matrix = old;
+        GUIUtility.RotateAroundPivot(-45f, r.center);
+        Fill(new Rect(r.center.x - r.width * .07f, r.y + r.height * .10f, r.width * .14f, r.height * .72f));
+        H(r, .72f, r.height * .12f);
+        GUI.matrix = old;
+    }
+
+    private static void DrawCrown(Rect r)
+    {
+        Fill(new Rect(r.x + r.width * .12f, r.y + r.height * .56f, r.width * .76f, r.height * .25f));
+        Fill(new Rect(r.x + r.width * .12f, r.y + r.height * .27f, r.width * .18f, r.height * .35f));
+        Fill(new Rect(r.center.x - r.width * .09f, r.y + r.height * .12f, r.width * .18f, r.height * .50f));
+        Fill(new Rect(r.x + r.width * .70f, r.y + r.height * .27f, r.width * .18f, r.height * .35f));
+    }
+
+    private static void DrawBoss(Rect r)
+    {
+        DrawCrown(new Rect(r.x, r.y, r.width, r.height * .62f));
+        Fill(new Rect(r.x + r.width * .20f, r.y + r.height * .62f, r.width * .60f, r.height * .22f));
+    }
+
+    private static void DrawPackage(Rect r)
+    {
+        Fill(new Rect(r.x + r.width * .12f, r.y + r.height * .25f, r.width * .76f, r.height * .62f));
+        Color old = GUI.color; GUI.color = new Color(.08f, .08f, .10f, 1f);
+        V(new Rect(r.center.x - r.width * .05f, r.y + r.height * .25f, r.width * .10f, r.height * .62f), .5f, r.width * .08f);
+        H(new Rect(r.x + r.width * .12f, r.y + r.height * .25f, r.width * .76f, r.height * .62f), .48f, r.height * .07f);
+        GUI.color = old;
+    }
+
+    private static void DrawTimer(Rect r)
+    {
+        Fill(new Rect(r.center.x - r.width * .10f, r.y + r.height * .06f, r.width * .20f, r.height * .10f));
+        Fill(new Rect(r.x + r.width * .16f, r.y + r.height * .18f, r.width * .68f, r.height * .68f));
+        Color old = GUI.color; GUI.color = new Color(.08f, .08f, .10f, 1f);
+        Fill(new Rect(r.center.x - r.width * .035f, r.y + r.height * .31f, r.width * .07f, r.height * .25f));
+        Fill(new Rect(r.center.x, r.center.y, r.width * .23f, r.height * .07f)); GUI.color = old;
+    }
+
+    private static void DrawStar(Rect r)
+    {
+        Fill(new Rect(r.center.x - r.width * .10f, r.y + r.height * .10f, r.width * .20f, r.height * .78f));
+        Fill(new Rect(r.x + r.width * .10f, r.center.y - r.height * .10f, r.width * .80f, r.height * .20f));
+        Fill(new Rect(r.x + r.width * .24f, r.y + r.height * .24f, r.width * .52f, r.height * .52f));
+    }
+
+    private static void DrawMedal(Rect r)
+    {
+        Fill(new Rect(r.x + r.width * .20f, r.y + r.height * .12f, r.width * .22f, r.height * .40f));
+        Fill(new Rect(r.x + r.width * .58f, r.y + r.height * .12f, r.width * .22f, r.height * .40f));
+        Fill(new Rect(r.x + r.width * .25f, r.y + r.height * .42f, r.width * .50f, r.height * .45f));
+    }
+
+    private static void DrawCoin(Rect r)
+    {
+        Fill(new Rect(r.x + r.width * .14f, r.y + r.height * .14f, r.width * .72f, r.height * .72f));
+        Color old = GUI.color; GUI.color = new Color(.12f, .09f, .02f, 1f);
+        Fill(new Rect(r.center.x - r.width * .07f, r.y + r.height * .28f, r.width * .14f, r.height * .44f)); GUI.color = old;
+    }
+
+    private static void DrawCheck(Rect r)
+    {
+        Matrix4x4 old = GUI.matrix;
+        GUIUtility.RotateAroundPivot(42f, new Vector2(r.x + r.width * .36f, r.y + r.height * .62f));
+        Fill(new Rect(r.x + r.width * .18f, r.y + r.height * .55f, r.width * .34f, r.height * .13f));
+        GUI.matrix = old;
+        GUIUtility.RotateAroundPivot(-43f, new Vector2(r.x + r.width * .58f, r.y + r.height * .48f));
+        Fill(new Rect(r.x + r.width * .32f, r.y + r.height * .42f, r.width * .58f, r.height * .13f));
+        GUI.matrix = old;
     }
 }

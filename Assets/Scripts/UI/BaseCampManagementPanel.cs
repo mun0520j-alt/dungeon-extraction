@@ -368,10 +368,15 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
             GUILayout.Label("수락 가능한 퀘스트");
             foreach (QuestDefinition quest in available)
             {
+                GUILayout.BeginVertical(GUI.skin.box);
                 GUILayout.BeginHorizontal();
-                GUILayout.Label($"{quest.Title}\n{quest.Description}");
+                GUILayout.Label(quest.Title);
                 if (GUILayout.Button("수락", GUILayout.Width(55))) QuestRuntimeState.TryAccept(quest.Id);
                 GUILayout.EndHorizontal();
+                QuestIconPresenter.DrawObjective(quest);
+                GUILayout.Label(quest.Description);
+                QuestIconPresenter.DrawRewards(quest);
+                GUILayout.EndVertical();
             }
         }
         if (merchantActive != null) DrawActiveQuest(merchantActive);
@@ -386,7 +391,8 @@ public sealed class BaseCampManagementPanel : MonoBehaviour
         GUILayout.Space(8);
         GUILayout.Label($"진행 중: {active.Title}");
         GUILayout.Label(active.Description);
-        if (active.Cumulative) GUILayout.Label($"진행 {state.Progress}/{active.TargetCount}");
+        QuestIconPresenter.DrawObjective(active, state);
+        QuestIconPresenter.DrawRewards(active);
 
         if (active.Type == QuestObjectiveType.Delivery && !QuestRuntimeState.ObjectiveReady)
         {
