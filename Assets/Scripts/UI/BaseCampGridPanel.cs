@@ -52,16 +52,18 @@ public sealed class BaseCampGridPanel : MonoBehaviour
     private int filterVersion = -1;
 
     // 던전 인벤토리와 같은 장착 슬롯 표시 (무기·방패·갑옷·가방). 보험 장비는 청록 표시.
-    private static readonly (LootItemType type, string label)[] SlotOrder =
+    private static readonly (EquipmentSlotType slot, string label)[] SlotOrder =
     {
-        (LootItemType.Weapon, "무기"), (LootItemType.Shield, "방패"),
-        (LootItemType.Armor, "갑옷"), (LootItemType.Bag, "가방"),
+        (EquipmentSlotType.MainWeapon1, "무기"), (EquipmentSlotType.OffHandShield, "방패"),
+        (EquipmentSlotType.Armor, "갑옷"), (EquipmentSlotType.Bag, "가방"),
+        (EquipmentSlotType.Ring1, "반지 Ⅰ"), (EquipmentSlotType.Ring2, "반지 Ⅱ"),
+        (EquipmentSlotType.Necklace, "목걸이"),
     };
     private static readonly Color SlotBackground = new Color(0.27f, 0.15f, 0.08f, 0.95f);
     private static readonly Color EmptyIconColor = new Color(1f, 1f, 1f, 0.08f);
     private static readonly Color EmptyLabelColor = new Color(1f, 1f, 1f, 0.45f);
-    private readonly System.Collections.Generic.Dictionary<LootItemType, (Image icon, Outline frame, Text label, Button unequip)> slots =
-        new System.Collections.Generic.Dictionary<LootItemType, (Image, Outline, Text, Button)>();
+    private readonly System.Collections.Generic.Dictionary<EquipmentSlotType, (Image icon, Outline frame, Text label, Button unequip)> slots =
+        new System.Collections.Generic.Dictionary<EquipmentSlotType, (Image, Outline, Text, Button)>();
 
     private void Start()
     {
@@ -109,7 +111,7 @@ public sealed class BaseCampGridPanel : MonoBehaviour
         {
             int col = i % 2, row = i / 2;
             var min = new Vector2(0.04f + col * 0.47f, 0.84f - row * 0.075f);
-            CreateSlot(root.transform, SlotOrder[i].type, min, min + new Vector2(0.45f, 0.065f));
+            CreateSlot(root.transform, SlotOrder[i].slot, SlotOrder[i].label, min, min + new Vector2(0.45f, 0.065f));
         }
 
         title = CreateText(root.transform, "Title", "출격 가방", 18, new Vector2(0f, 0.69f), new Vector2(1f, 0.74f));
@@ -246,7 +248,8 @@ public sealed class BaseCampGridPanel : MonoBehaviour
         fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
         fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-        string[] order = { "EquipTitle", "Slot_Weapon", "Slot_Shield", "Slot_Armor", "Slot_Bag", "Title", "Grid",
+        string[] order = { "EquipTitle", "Slot_MainWeapon1", "Slot_OffHandShield", "Slot_Armor", "Slot_Bag",
+            "Slot_Ring1", "Slot_Ring2", "Slot_Necklace", "Title", "Grid",
             "ProtectedPocketTitle", "ProtectedPocketGrid", "Notice", "ToStash", "Equip" };
         foreach (string name in order)
         {
@@ -589,9 +592,9 @@ public sealed class BaseCampGridPanel : MonoBehaviour
         confirmTemporaryDelete = false;
     }
 
-    private void CreateSlot(Transform parent, LootItemType type, Vector2 min, Vector2 max)
+    private void CreateSlot(Transform parent, EquipmentSlotType slot, string slotLabel, Vector2 min, Vector2 max)
     {
-        var go = new GameObject($"Slot_{type}", typeof(RectTransform), typeof(Image));
+        var go = new GameObject($"Slot_{slot}", typeof(RectTransform), typeof(Image));
         go.transform.SetParent(parent, false);
         RectTransform rect = go.GetComponent<RectTransform>();
         rect.anchorMin = min;
@@ -631,29 +634,60 @@ public sealed class BaseCampGridPanel : MonoBehaviour
         Button unequip = buttonGo.GetComponent<Button>();
         unequip.onClick.AddListener(() =>
         {
-            bool ok = LootRuntimeState.TryUnequipToStash(type);
+            bool ok = TryUnequipSlotToStash(slot);
             notice.text = ok ? "Stash로 해제했습니다." : (LootRuntimeState.LastFailureReason ?? "해제 실패");
         });
         CreateText(buttonGo.transform, "Label", "해제", 11, Vector2.zero, Vector2.one);
 
-        slots[type] = (icon, frame, label, unequip);
+        slots[slot] = (icon, frame, label, unequip);
     }
 
     private void RefreshSlots()
     {
-        foreach (var (type, slotLabel) in SlotOrder)
+        foreach (var (slotType, slotLabel) in SlotOrder)
         {
-            if (!slots.TryGetValue(type, out var slot)) continue;
-            LootItemInstance item = LootRuntimeState.GetEquipped(type);
+            if (!slots.TryGetValue(slotType, out var slot)) continue;
+            LootItemInstance item = GetLootForSlot(slotType);
             bool insured = item != null && LootRuntimeState.IsInsured(item.InstanceId);
-            slot.icon.color = item?.Definition != null ? LootGridView.RarityColor(item.Definition.Rarity) : EmptyIconColor;
-            slot.frame.enabled = insured;
+            UiEquipmentSlotStyle.Apply(slot.icon, slotType, item, item != null,
+                item?.Definition != null ? LootGridView.RarityColor(item.Definition.Rarity) : EmptyIconColor,
+                insured, UiEquipmentSlotStyle.IsCompatible(slotType, selected));
             string name = item?.Definition != null ? item.Definition.Name : $"{slotLabel} 없음";
             slot.label.text = item == null
                 ? name
                 : LootGridView.FormatFoundInRaidName(item, insured ? "[보험] " : "");
             slot.label.color = item == null ? EmptyLabelColor : insured ? LootGridView.InsuredColor : Color.white;
             slot.unequip.gameObject.SetActive(item != null);
+        }
+    }
+
+    private static LootItemInstance GetLootForSlot(EquipmentSlotType slot)
+    {
+        switch (slot)
+        {
+            case EquipmentSlotType.MainWeapon1: return LootRuntimeState.GetEquipped(LootItemType.Weapon);
+            case EquipmentSlotType.OffHandShield: return LootRuntimeState.GetEquipped(LootItemType.Shield);
+            case EquipmentSlotType.Armor: return LootRuntimeState.GetEquipped(LootItemType.Armor);
+            case EquipmentSlotType.Bag: return LootRuntimeState.GetEquipped(LootItemType.Bag);
+            case EquipmentSlotType.Ring1:
+            case EquipmentSlotType.Ring2:
+            case EquipmentSlotType.Necklace: return LootRuntimeState.GetEquippedAccessory(slot);
+            default: return null;
+        }
+    }
+
+    private static bool TryUnequipSlotToStash(EquipmentSlotType slot)
+    {
+        switch (slot)
+        {
+            case EquipmentSlotType.MainWeapon1: return LootRuntimeState.TryUnequipToStash(LootItemType.Weapon);
+            case EquipmentSlotType.OffHandShield: return LootRuntimeState.TryUnequipToStash(LootItemType.Shield);
+            case EquipmentSlotType.Armor: return LootRuntimeState.TryUnequipToStash(LootItemType.Armor);
+            case EquipmentSlotType.Bag: return LootRuntimeState.TryUnequipToStash(LootItemType.Bag);
+            case EquipmentSlotType.Ring1:
+            case EquipmentSlotType.Ring2:
+            case EquipmentSlotType.Necklace: return LootRuntimeState.TryUnequipAccessory(slot, true);
+            default: return false;
         }
     }
 
@@ -717,6 +751,7 @@ public sealed class BaseCampGridPanel : MonoBehaviour
             !hasItem ? "아이템을 선택하세요." : openedBag == null ? "먼저 대상 가방을 여세요." : "이 위치에서는 이동할 수 없습니다.");
         UiActionButtonStyle.Apply(toSaleButton, UiActionIconKind.Sell, "판매", hasItem && sellMode && !selectedFromSaleBasket,
             !sellMode ? "상인의 판매 탭에서 사용할 수 있습니다." : !hasItem ? "아이템을 선택하세요." : "이미 판매 바구니에 있습니다.");
+        RefreshSlots();
     }
 
     private void MoveToStash()

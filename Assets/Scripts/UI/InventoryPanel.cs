@@ -251,6 +251,7 @@ public class InventoryPanel : MonoBehaviour
         foreach (var kvp in equipmentSlotIcons)
         {
             var item = subscribedEquipment != null ? subscribedEquipment.GetEquipped(kvp.Key) : null;
+            LootItemInstance loot = GetLootForSlot(kvp.Key);
             var image = kvp.Value;
 
             if (item == null)
@@ -283,11 +284,16 @@ public class InventoryPanel : MonoBehaviour
             }
             if (equipmentUnequipButtons.TryGetValue(kvp.Key, out var button))
                 button.gameObject.SetActive(item != null && IsUnequippableSlot(kvp.Key));
+            UiEquipmentSlotStyle.Apply(image, kvp.Key, loot, item != null,
+                item != null && subscribedEquipment != null ? subscribedEquipment.GetFallbackColor(item) : Color.gray,
+                IsInsuredSlot(kvp.Key), UiEquipmentSlotStyle.IsCompatible(kvp.Key, selectedBagItem));
         }
     }
 
     private static bool IsInsuredSlot(EquipmentSlotType slot)
     {
+        LootItemInstance accessory = LootRuntimeState.GetEquippedAccessory(slot);
+        if (accessory != null) return LootRuntimeState.IsInsured(accessory.InstanceId);
         LootItemType type;
         switch (slot)
         {
@@ -305,6 +311,22 @@ public class InventoryPanel : MonoBehaviour
     {
         foreach (var entry in EquipmentSlotOrder) if (entry.slot == slot) return entry.label;
         return slot.ToString();
+    }
+
+    private static LootItemInstance GetLootForSlot(EquipmentSlotType slot)
+    {
+        if (slot == EquipmentSlotType.Ring1 || slot == EquipmentSlotType.Ring2 || slot == EquipmentSlotType.Necklace)
+            return LootRuntimeState.GetEquippedAccessory(slot);
+        LootItemType type;
+        switch (slot)
+        {
+            case EquipmentSlotType.MainWeapon1: type = LootItemType.Weapon; break;
+            case EquipmentSlotType.OffHandShield: type = LootItemType.Shield; break;
+            case EquipmentSlotType.Armor: type = LootItemType.Armor; break;
+            case EquipmentSlotType.Bag: type = LootItemType.Bag; break;
+            default: return null;
+        }
+        return LootRuntimeState.GetEquipped(type);
     }
 
     private static bool IsUnequippableSlot(EquipmentSlotType slot)
@@ -820,6 +842,7 @@ public class InventoryPanel : MonoBehaviour
         UiActionButtonStyle.Apply(actionDropButton, UiActionIconKind.Delete, "버리기", !inPocket,
             "보호 주머니의 아이템은 먼저 꺼내야 합니다.");
         actionRoot.SetActive(true);
+        RefreshEquipmentSlots();
     }
 
     private void BuildItemActions(Transform parent)
@@ -989,6 +1012,7 @@ public class InventoryPanel : MonoBehaviour
         selectedBagItem = null;
         bagGridView?.ClearSelection();
         protectedPocketGridView?.ClearSelection();
+        RefreshEquipmentSlots();
         if (actionRoot == null) return;
         actionRoot.SetActive(true);
         UiActionButtonStyle.Apply(actionEquipButton, UiActionIconKind.Equip, "장착", false, "아이템을 선택하세요.");
