@@ -40,6 +40,7 @@ public class DungeonClockDisplay : MonoBehaviour
     private RectTransform minuteHandRect;
     private Text remainingText;
     private Text periodText;
+    private GUIStyle statusCountStyle;
 
     private void Awake()
     {
@@ -104,7 +105,7 @@ public class DungeonClockDisplay : MonoBehaviour
         float remainingMinutes = dungeonClock.RemainingTicks * DungeonClock.MinutesPerTick;
         int remainingHours = Mathf.FloorToInt(remainingMinutes / 60f);
         int remainingMins = Mathf.FloorToInt(remainingMinutes % 60f);
-        remainingText.text = $"복귀까지 {remainingHours}h {remainingMins}m";
+        remainingText.text = $"{remainingHours:00}:{remainingMins:00}";
         if (periodText != null)
         {
             bool night = dungeonClock.IsNight;
@@ -116,9 +117,56 @@ public class DungeonClockDisplay : MonoBehaviour
             if (effects != null && effects.IsRaining) status = " · 비";
             else if (M12SeasonState.ActiveSeason == M12Season.Summer && M12SeasonState.ConsecutiveMoves > 30) status = " · 화상";
             else if (M12SeasonState.ActiveSeason == M12Season.Winter && M12SeasonState.FrostStage > 0) status = $" · 동상 {M12SeasonState.FrostStage}";
-            periodText.text = (string.IsNullOrEmpty(timeLabel) ? $"{season.Icon} {season.DisplayName}" : $"{timeLabel} · {season.Icon} {season.DisplayName}") + status;
+            periodText.text = string.Empty;
             periodText.color = night ? new Color(0.95f, 0.28f, 0.32f, 1f) : new Color(0.66f, 0.72f, 0.92f, 0.9f);
         }
+    }
+
+    private void OnGUI()
+    {
+        if (!Application.isPlaying || !ExpeditionSession.IsActive || dungeonClock == null) return;
+        const float size = 22f, gap = 6f;
+        float x = anchoredPosition.x;
+        float y = -anchoredPosition.y + faceDiameter + 27f;
+
+        if (dungeonClock.IsNight) DrawStatus(ref x, y, size, gap, HudIconKind.Night, new Color(.95f, .28f, .32f), "심야");
+        else if (dungeonClock.ElapsedTicks >= M11TimeConfig.TwilightStartTicks)
+            DrawStatus(ref x, y, size, gap, HudIconKind.Twilight, new Color(1f, .55f, .2f), "황혼");
+
+        M12SeasonDefinition season = M12SeasonState.Active;
+        HudIconKind seasonKind = M12SeasonState.ActiveSeason switch
+        {
+            M12Season.Spring => HudIconKind.Spring,
+            M12Season.Summer => HudIconKind.Summer,
+            M12Season.Autumn => HudIconKind.Autumn,
+            _ => HudIconKind.Winter
+        };
+        DrawStatus(ref x, y, size, gap, seasonKind, season.Tint, season.DisplayName);
+
+        M12SeasonFloorEffects effects = FindFirstObjectByType<M12SeasonFloorEffects>();
+        if (effects != null && effects.IsRaining)
+            DrawStatus(ref x, y, size, gap, HudIconKind.Rain, new Color(.4f, .7f, 1f), "비 · 이동 시 미끄러질 수 있음");
+        if (M12SeasonState.ActiveSeason == M12Season.Summer && M12SeasonState.ConsecutiveMoves > 30)
+            DrawStatus(ref x, y, size, gap, HudIconKind.Burn, new Color(1f, .35f, .1f), $"화상 · 연속 이동 {M12SeasonState.ConsecutiveMoves}");
+        if (M12SeasonState.ActiveSeason == M12Season.Winter && M12SeasonState.FrostStage > 0)
+            DrawStatus(ref x, y, size, gap, HudIconKind.Frost, new Color(.55f, .85f, 1f), $"동상 {M12SeasonState.FrostStage}단계", M12SeasonState.FrostStage);
+    }
+
+    private void DrawStatus(ref float x, float y, float size, float gap, HudIconKind kind, Color color, string tooltip, int count = 0)
+    {
+        Rect chip = new Rect(x, y, size, size);
+        Color old = GUI.color; GUI.color = new Color(.025f, .04f, .065f, .92f);
+        GUI.DrawTexture(new Rect(chip.x - 3f, chip.y - 3f, chip.width + 6f, chip.height + 6f), Texture2D.whiteTexture);
+        GUI.color = old;
+        HudIconDrawing.Draw(chip, kind, color);
+        if (count > 0)
+        {
+            statusCountStyle ??= new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.LowerRight };
+            statusCountStyle.normal.textColor = Color.white;
+            GUI.Label(chip, count.ToString(), statusCountStyle);
+        }
+        HudIconDrawing.DrawTooltip(chip, tooltip);
+        x += size + gap;
     }
 
     // 12시 방향(위쪽)을 0도로 두고, 시계가 도는 방향(오른쪽 → 아래 → 왼쪽)으로 각도가 커진다.

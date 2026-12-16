@@ -28,6 +28,10 @@ public sealed class MinimapController : MonoBehaviour
     {
         new Color(1f, .75f, .15f), Color.cyan, new Color(.1f, 1f, .55f), new Color(1f, .45f, .1f), new Color(.65f, .3f, 1f)
     };
+    private static readonly HudIconKind[] IconShapes =
+    {
+        HudIconKind.Chest, HudIconKind.Stairs, HudIconKind.Exit, HudIconKind.Loot, HudIconKind.Altar
+    };
     private readonly List<(Vector3Int Cell, int Room, MapIconKind Kind)> iconCache = new List<(Vector3Int, int, MapIconKind)>();
     private int iconCacheFrame = -1;
 
@@ -159,7 +163,7 @@ public sealed class MinimapController : MonoBehaviour
         foreach (RoomInfo room in rooms.Values.Where(r => IsVisible(r.Id)))
         {
             List<MapIconKind> kinds = iconCache.Where(i => i.Room == room.Id).Select(i => i.Kind).Distinct().OrderBy(k => k).ToList();
-            const float iconSize = 6f, iconGap = 2f;
+            const float iconSize = 12f, iconGap = 3f;
             float nodeWidth = Mathf.Max(26f, kinds.Count * (iconSize + iconGap) + 6f);
             Vector2 center = map(room.Center);
             Rect node = new Rect(center.x - nodeWidth * .5f, center.y - 9f, nodeWidth, 18f);
@@ -170,8 +174,8 @@ public sealed class MinimapController : MonoBehaviour
             for (int i = 0; i < kinds.Count; i++)
             {
                 Rect icon = new Rect(startX + i * (iconSize + iconGap), node.center.y - iconSize * .5f, iconSize, iconSize);
-                Fill(new Rect(icon.x - 1f, icon.y - 1f, icon.width + 2f, icon.height + 2f), new Color(.05f, .06f, .09f));
-                Fill(icon, IconColors[(int)kinds[i]]);
+                Fill(new Rect(icon.x - 2f, icon.y - 2f, icon.width + 4f, icon.height + 4f), new Color(.05f, .06f, .09f));
+                HudIconDrawing.Draw(icon, IconShapes[(int)kinds[i]], IconColors[(int)kinds[i]]);
             }
         }
     }
@@ -210,9 +214,9 @@ public sealed class MinimapController : MonoBehaviour
     {
         RefreshIconCache();
         foreach (var (cell, _, kind) in iconCache)
-            DrawCellMarker(rect, cell, minX, minY, maxX, maxY, IconColors[(int)kind], full ? 7f : 5f);
+            DrawCellMarker(rect, cell, minX, minY, maxX, maxY, IconShapes[(int)kind], IconColors[(int)kind], full ? 14f : 10f);
         PlayerTurnActor player = PlayerTurnActor.Instance;
-        if (player != null) DrawCellMarker(rect, player.CurrentCell, minX, minY, maxX, maxY, Color.white, full ? 8f : 6f);
+        if (player != null) DrawCellMarker(rect, player.CurrentCell, minX, minY, maxX, maxY, HudIconKind.Player, Color.white, full ? 15f : 11f);
     }
 
     // OnGUI는 한 프레임에 여러 번 불리므로 씬 전체 탐색은 프레임당 1회로 제한한다.
@@ -241,11 +245,13 @@ public sealed class MinimapController : MonoBehaviour
 
     private bool IsVisible(int roomId) => visited.Contains(roomId) || surveyedPreview.Contains(roomId);
 
-    private void DrawCellMarker(Rect rect, Vector3Int cell, int minX, int minY, int maxX, int maxY, Color color, float size)
+    private void DrawCellMarker(Rect rect, Vector3Int cell, int minX, int minY, int maxX, int maxY, HudIconKind kind, Color color, float size)
     {
         float x = rect.x + (cell.x - minX + .5f) / Mathf.Max(1, maxX - minX + 1) * rect.width;
         float y = rect.yMax - (cell.y - minY + .5f) / Mathf.Max(1, maxY - minY + 1) * rect.height;
-        Fill(new Rect(x - size * .5f, y - size * .5f, size, size), color);
+        Rect icon = new Rect(x - size * .5f, y - size * .5f, size, size);
+        Fill(new Rect(icon.x - 2f, icon.y - 2f, icon.width + 4f, icon.height + 4f), new Color(.025f, .03f, .045f, .9f));
+        HudIconDrawing.Draw(icon, kind, color);
     }
 
     private void GetMapBounds(out int minX, out int minY, out int maxX, out int maxY)
@@ -268,18 +274,18 @@ public sealed class MinimapController : MonoBehaviour
         Fill(rect, new Color(.035f, .05f, .075f, 1f));
         Stroke(rect, new Color(.2f, .3f, .42f), 1f);
         GUI.Label(new Rect(rect.x + 14f, rect.y + 12f, 150f, 24f), "지도 범례");
-        DrawLegendRow(rect, 48f, Color.white, "현재 위치");
-        DrawLegendRow(rect, 80f, new Color(.22f, .52f, .43f), "현재 방");
-        DrawLegendRow(rect, 112f, new Color(1f, .75f, .15f), "상자");
-        DrawLegendRow(rect, 144f, Color.cyan, "계단");
-        DrawLegendRow(rect, 176f, new Color(.1f, 1f, .55f), "탈출구");
-        DrawLegendRow(rect, 208f, new Color(1f, .45f, .1f), "바닥 전리품");
-        DrawLegendRow(rect, 240f, new Color(.65f, .3f, 1f), "제단·월식 파편");
+        DrawLegendRow(rect, 48f, HudIconKind.Player, Color.white, "현재 위치");
+        DrawLegendRow(rect, 80f, HudIconKind.Player, new Color(.22f, .85f, .65f), "현재 방");
+        DrawLegendRow(rect, 112f, HudIconKind.Chest, new Color(1f, .75f, .15f), "상자");
+        DrawLegendRow(rect, 144f, HudIconKind.Stairs, Color.cyan, "계단");
+        DrawLegendRow(rect, 176f, HudIconKind.Exit, new Color(.1f, 1f, .55f), "탈출구");
+        DrawLegendRow(rect, 208f, HudIconKind.Loot, new Color(1f, .45f, .1f), "바닥 전리품");
+        DrawLegendRow(rect, 240f, HudIconKind.Altar, new Color(.65f, .3f, 1f), "제단·월식 파편");
     }
 
-    private void DrawLegendRow(Rect rect, float y, Color color, string label)
+    private void DrawLegendRow(Rect rect, float y, HudIconKind kind, Color color, string label)
     {
-        Fill(new Rect(rect.x + 14f, rect.y + y, 14f, 14f), color);
+        HudIconDrawing.Draw(new Rect(rect.x + 14f, rect.y + y, 16f, 16f), kind, color);
         GUI.Label(new Rect(rect.x + 38f, rect.y + y - 3f, 128f, 22f), label);
     }
     private void DrawLine(Vector2 a, Vector2 b, Color color, float width)

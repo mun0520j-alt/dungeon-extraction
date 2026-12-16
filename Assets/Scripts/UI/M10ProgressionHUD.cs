@@ -6,7 +6,7 @@ public sealed class M10ProgressionHUD : MonoBehaviour
 {
     private const float PanelX = 18f;
     // 시계(상단 24 + 지름 96 + 남은 시간 28) 아래로 분리해 Tick HUD와 겹치지 않는다.
-    private const float PanelY = 164f;
+    private const float PanelY = 178f;
     private const float PanelWidth = 286f;
 
     private int observedLevel = 1;
