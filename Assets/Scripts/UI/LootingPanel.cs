@@ -9,6 +9,7 @@ public sealed class LootingPanel : MonoBehaviour
     private Text title;
     private Text notice;
     private Button equipButton;
+    private Button takeButton;
     private LootItemInstance selectedItem;
     private LootGridView gridView;
     private ILootContainer container;
@@ -269,7 +270,12 @@ public sealed class LootingPanel : MonoBehaviour
     {
         selectedItem = item;
         if (equipButton != null)
-            equipButton.gameObject.SetActive(IsEquippable(item));
+            UiActionButtonStyle.Apply(equipButton, UiActionIconKind.Equip,
+                $"장착 ({TickCost.SwapWeaponInCombat:0} Tick)", IsEquippable(item),
+                item == null ? "아이템을 선택하세요." : "장착할 수 없는 아이템입니다.");
+        if (takeButton != null)
+            UiActionButtonStyle.Apply(takeButton, UiActionIconKind.Move, $"가방 ({TickCost.PickUp:0} Tick)", item != null,
+                "아이템을 선택하세요.");
     }
 
     private static bool IsEquippable(LootItemInstance item)
@@ -402,6 +408,22 @@ public sealed class LootingPanel : MonoBehaviour
         equipText.rectTransform.sizeDelta = Vector2.zero;
         equipText.text = $"장착 ({TickCost.SwapWeaponInCombat:0} Tick)";
         equipObject.SetActive(false);
+
+        var takeObject = new GameObject("TakeItem", typeof(RectTransform), typeof(Image), typeof(Button));
+        takeObject.transform.SetParent(panelRoot.transform, false);
+        RectTransform takeRect = takeObject.GetComponent<RectTransform>();
+        takeRect.anchorMin = takeRect.anchorMax = new Vector2(1f, 0f);
+        takeRect.pivot = new Vector2(1f, 0f);
+        takeRect.anchoredPosition = new Vector2(-116f, 40f);
+        takeRect.sizeDelta = new Vector2(96f, 34f);
+        takeButton = takeObject.GetComponent<Button>();
+        takeButton.onClick.AddListener(() => { if (selectedItem != null) TakeItem(selectedItem); });
+        Text takeText = CreateText("Label", takeObject.transform, 13, TextAnchor.MiddleCenter);
+        takeText.rectTransform.anchorMin = Vector2.zero;
+        takeText.rectTransform.anchorMax = Vector2.one;
+        takeText.rectTransform.sizeDelta = Vector2.zero;
+        UiActionButtonStyle.Apply(equipButton, UiActionIconKind.Equip, $"장착 ({TickCost.SwapWeaponInCombat:0} Tick)", false, "아이템을 선택하세요.");
+        UiActionButtonStyle.Apply(takeButton, UiActionIconKind.Move, $"가방 ({TickCost.PickUp:0} Tick)", false, "아이템을 선택하세요.");
         panelRoot.SetActive(false);
     }
 

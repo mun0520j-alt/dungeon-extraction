@@ -28,6 +28,9 @@ public sealed class BaseCampGridPanel : MonoBehaviour
     private string selectedSourceBagId;
     private LootItemInstance openedBag;
     private Button toSaleButton;
+    private Button toStashButton;
+    private Button equipButton;
+    private Button toOpenedBagButton;
     private Text typeFilterLabel;
     private Text rarityFilterLabel;
     private Text raidFilterLabel;
@@ -182,14 +185,14 @@ public sealed class BaseCampGridPanel : MonoBehaviour
 
         notice = CreateText(root.transform, "Notice", "아이템을 선택하세요", 13,
             new Vector2(0.06f, 0.20f), new Vector2(0.94f, 0.30f));
-        CreateButton(root.transform, "ToStash", "Stash로 이동", new Vector2(0.08f, 0.10f), MoveToStash);
-        CreateButton(root.transform, "Equip", "장착", new Vector2(0.53f, 0.10f), Equip);
+        toStashButton = CreateButton(root.transform, "ToStash", "Stash로 이동", new Vector2(0.08f, 0.10f), MoveToStash);
+        equipButton = CreateButton(root.transform, "Equip", "장착", new Vector2(0.53f, 0.10f), Equip);
         ConfigureLoadoutFlow(root.transform);
         CreateButton(stashPanel.transform, "SortRarity", "정렬: 등급 높은순", new Vector2(0.02f, 0.86f),
             () => LootRuntimeState.SortStashByRarity(), 0.23f);
         CreateButton(stashPanel.transform, "SortType", "정렬: 종류별", new Vector2(0.26f, 0.86f),
             () => LootRuntimeState.SortStashByType(), 0.23f);
-        CreateButton(stashPanel.transform, "ToOpenedBag", "선택 → 열린 가방", new Vector2(0.50f, 0.86f), MoveSelectedToOpenedBag, 0.24f);
+        toOpenedBagButton = CreateButton(stashPanel.transform, "ToOpenedBag", "선택 → 열린 가방", new Vector2(0.50f, 0.86f), MoveSelectedToOpenedBag, 0.24f);
         toSaleButton = CreateButton(stashPanel.transform, "ToSale", "선택 → 판매", new Vector2(0.75f, 0.86f), MoveSelectedToSale, 0.23f);
 
         typeFilterLabel = CreateButton(stashPanel.transform, "FilterType", "부위: 전체", new Vector2(0.02f, 0.78f),
@@ -380,7 +383,7 @@ public sealed class BaseCampGridPanel : MonoBehaviour
         if (openedBag != null && LootRuntimeState.FindStoredItemRecursive(openedBag.InstanceId) == null)
             openedBag = bagWindows.Count > 0 ? bagWindows[bagWindows.Count - 1].Bag : null;
         stashTitle.text = $"Stash {stashGrid.Width}×{stashGrid.Height}";
-        if (toSaleButton != null) toSaleButton.gameObject.SetActive(BaseCampManagementPanel.IsSellMode);
+        RefreshActionButtons();
         RefreshTemporaryStorage();
         LinkTemporaryDropTargets();
         if (selected != null && LootRuntimeState.RunBagGrid.Find(selected.InstanceId) == null) selected = null;
@@ -661,6 +664,7 @@ public sealed class BaseCampGridPanel : MonoBehaviour
         selectedFromSaleBasket = false;
         selectedFromStash = false;
         notice.text = item?.Definition?.Name ?? "아이템을 선택하세요";
+        RefreshActionButtons();
     }
 
     private void SelectStashItem(LootItemInstance item)
@@ -670,6 +674,7 @@ public sealed class BaseCampGridPanel : MonoBehaviour
         selectedFromSaleBasket = false;
         selectedFromStash = true;
         notice.text = item?.Definition?.Name ?? "아이템을 선택하세요";
+        RefreshActionButtons();
     }
 
     private void SelectSaleBasketItem(LootItemInstance item)
@@ -679,6 +684,7 @@ public sealed class BaseCampGridPanel : MonoBehaviour
         selectedFromSaleBasket = true;
         selectedFromStash = false;
         notice.text = item?.Definition != null ? $"판매 대기: {item.Definition.Name}" : "아이템을 선택하세요";
+        RefreshActionButtons();
     }
 
     private void SelectOpenedBagItem(BagWindowState window, LootItemInstance item)
@@ -689,6 +695,28 @@ public sealed class BaseCampGridPanel : MonoBehaviour
         selectedFromSaleBasket = false;
         selectedFromStash = false;
         notice.text = item?.Definition != null ? $"열린 가방: {item.Definition.Name}" : "아이템을 선택하세요";
+        RefreshActionButtons();
+    }
+
+    private void RefreshActionButtons()
+    {
+        bool hasItem = selected?.Definition != null;
+        bool equippable = hasItem && (selected.Definition.Type == LootItemType.Weapon
+            || selected.Definition.Type == LootItemType.Shield || selected.Definition.Type == LootItemType.Armor
+            || selected.Definition.Type == LootItemType.Bag || selected.Definition.Type == LootItemType.Accessory);
+        bool canMoveToStash = hasItem && !selectedFromStash && !selectedFromSaleBasket;
+        bool canMoveToOpened = hasItem && openedBag != null && !selectedFromSaleBasket
+            && selected.InstanceId != openedBag.InstanceId;
+        bool sellMode = BaseCampManagementPanel.IsSellMode;
+
+        UiActionButtonStyle.Apply(toStashButton, UiActionIconKind.Move, "Stash", canMoveToStash,
+            !hasItem ? "아이템을 선택하세요." : selectedFromStash ? "이미 Stash에 있습니다." : "판매 바구니에서는 더블클릭으로 되돌리세요.");
+        UiActionButtonStyle.Apply(equipButton, UiActionIconKind.Equip, "장착", equippable,
+            !hasItem ? "아이템을 선택하세요." : "장착할 수 없는 아이템입니다.");
+        UiActionButtonStyle.Apply(toOpenedBagButton, UiActionIconKind.Open, "열린 가방", canMoveToOpened,
+            !hasItem ? "아이템을 선택하세요." : openedBag == null ? "먼저 대상 가방을 여세요." : "이 위치에서는 이동할 수 없습니다.");
+        UiActionButtonStyle.Apply(toSaleButton, UiActionIconKind.Sell, "판매", hasItem && sellMode && !selectedFromSaleBasket,
+            !sellMode ? "상인의 판매 탭에서 사용할 수 있습니다." : !hasItem ? "아이템을 선택하세요." : "이미 판매 바구니에 있습니다.");
     }
 
     private void MoveToStash()

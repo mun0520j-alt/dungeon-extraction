@@ -101,6 +101,8 @@ public class InventoryPanel : MonoBehaviour
     private GameObject actionRoot;
     private Text actionLabel;
     private Button actionEquipButton;
+    private Button actionProtectButton;
+    private Button actionDropButton;
     private LootItemInstance selectedBagItem;
 
     private void Awake()
@@ -804,16 +806,19 @@ public class InventoryPanel : MonoBehaviour
         Text protectText = protectTransform != null ? protectTransform.Find("Label")?.GetComponent<Text>() : null;
         if (protectText != null) protectText.text = inPocket ? "꺼내기" : "보호";
         Transform dropTransform = actionRoot.transform.Find("Drop");
-        if (dropTransform != null) dropTransform.gameObject.SetActive(!inPocket);
         actionLabel.text = $"{item.Definition.Name} [{item.Definition.Rarity}]";
         if (actionEquipButton != null)
         {
             bool actionable = inPocket ? item.Definition.Type == LootItemType.Consumable : item.Definition.Type != LootItemType.Junk;
-            actionEquipButton.gameObject.SetActive(actionable);
-            actionEquipButton.interactable = actionable;
-            Text actionText = actionEquipButton.transform.Find("Label")?.GetComponent<Text>();
-            if (actionText != null) actionText.text = item.Definition.Type == LootItemType.Consumable ? "사용" : "장착";
+            string label = item.Definition.Type == LootItemType.Consumable ? "사용" : "장착";
+            UiActionButtonStyle.Apply(actionEquipButton,
+                item.Definition.Type == LootItemType.Consumable ? UiActionIconKind.Use : UiActionIconKind.Equip,
+                label, actionable, inPocket ? "보호 주머니에서는 소비품만 바로 사용할 수 있습니다." : "이 아이템은 장착할 수 없습니다.");
         }
+        UiActionButtonStyle.Apply(actionProtectButton, inPocket ? UiActionIconKind.Unprotect : UiActionIconKind.Protect,
+            inPocket ? "꺼내기" : "보호", true);
+        UiActionButtonStyle.Apply(actionDropButton, UiActionIconKind.Delete, "버리기", !inPocket,
+            "보호 주머니의 아이템은 먼저 꺼내야 합니다.");
         actionRoot.SetActive(true);
     }
 
@@ -841,6 +846,9 @@ public class InventoryPanel : MonoBehaviour
         CreateActionButton("Equip", "장착", UseOrEquipSelectedItem);
         CreateActionButton("Protect", "보호", MoveSelectedToProtectedPocket);
         CreateActionButton("Drop", "버리기", () => { if (selectedBagItem != null) DropBagItem(selectedBagItem.InstanceId); });
+        actionEquipButton = actionRoot.transform.Find("Equip")?.GetComponent<Button>();
+        actionProtectButton = actionRoot.transform.Find("Protect")?.GetComponent<Button>();
+        actionDropButton = actionRoot.transform.Find("Drop")?.GetComponent<Button>();
         actionRoot.SetActive(false);
     }
 
@@ -859,13 +867,16 @@ public class InventoryPanel : MonoBehaviour
 
         ConfigureActionRootLayout();
         actionEquipButton = EnsureActionButton("Equip", "장착", UseOrEquipSelectedItem);
-        Button protectButton = EnsureActionButton("Protect", "보호", MoveSelectedToProtectedPocket);
-        Button dropButton = EnsureActionButton("Drop", "버리기",
+        actionProtectButton = EnsureActionButton("Protect", "보호", MoveSelectedToProtectedPocket);
+        actionDropButton = EnsureActionButton("Drop", "버리기",
             () => { if (selectedBagItem != null) DropBagItem(selectedBagItem.InstanceId); });
         if (actionLabel != null) actionLabel.transform.SetSiblingIndex(0);
         if (actionEquipButton != null) actionEquipButton.transform.SetSiblingIndex(1);
-        if (protectButton != null) protectButton.transform.SetSiblingIndex(2);
-        if (dropButton != null) dropButton.transform.SetSiblingIndex(3);
+        if (actionProtectButton != null) actionProtectButton.transform.SetSiblingIndex(2);
+        if (actionDropButton != null) actionDropButton.transform.SetSiblingIndex(3);
+        UiActionButtonStyle.Apply(actionEquipButton, UiActionIconKind.Equip, "장착", false, "아이템을 선택하세요.");
+        UiActionButtonStyle.Apply(actionProtectButton, UiActionIconKind.Protect, "보호", false, "아이템을 선택하세요.");
+        UiActionButtonStyle.Apply(actionDropButton, UiActionIconKind.Delete, "버리기", false, "아이템을 선택하세요.");
         Image background = actionRoot.GetComponent<Image>();
         if (background != null) background.color = Color.clear;
         actionRoot.transform.SetAsLastSibling();
@@ -978,7 +989,11 @@ public class InventoryPanel : MonoBehaviour
         selectedBagItem = null;
         bagGridView?.ClearSelection();
         protectedPocketGridView?.ClearSelection();
-        if (actionRoot != null) actionRoot.SetActive(false);
+        if (actionRoot == null) return;
+        actionRoot.SetActive(true);
+        UiActionButtonStyle.Apply(actionEquipButton, UiActionIconKind.Equip, "장착", false, "아이템을 선택하세요.");
+        UiActionButtonStyle.Apply(actionProtectButton, UiActionIconKind.Protect, "보호", false, "아이템을 선택하세요.");
+        UiActionButtonStyle.Apply(actionDropButton, UiActionIconKind.Delete, "버리기", false, "아이템을 선택하세요.");
     }
 
     // [2026-09-04 신규] "빤스칸"(보관함) 섹션 — 인벤토리(장비 칸+가방) 바로 아래, 완전히 별도의
