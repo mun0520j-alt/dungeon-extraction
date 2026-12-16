@@ -69,6 +69,7 @@ public class DungeonSceneBootstrapper : MonoBehaviour
         if (FindAnyObjectByType<M10ProgressionHUD>() == null) gameObject.AddComponent<M10ProgressionHUD>();
         if (FindAnyObjectByType<M11NightPresentation>() == null) gameObject.AddComponent<M11NightPresentation>();
         if (FindAnyObjectByType<M11QuestHUD>() == null) gameObject.AddComponent<M11QuestHUD>();
+        if (FindAnyObjectByType<M12RoomSurvey>() == null) gameObject.AddComponent<M12RoomSurvey>();
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         if (FindFirstObjectByType<ExpeditionDebugCommands>() == null) gameObject.AddComponent<ExpeditionDebugCommands>();

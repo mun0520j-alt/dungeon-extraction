@@ -1,0 +1,6 @@
+key,value
+survey_ticks,20
+secret_room_chance,0.25
+secret_chest_min,1
+secret_chest_max,2
+secret_loot_floor_bonus,2

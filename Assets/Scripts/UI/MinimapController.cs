@@ -15,6 +15,7 @@ public sealed class MinimapController : MonoBehaviour
 
     private readonly Dictionary<int, RoomInfo> rooms = new Dictionary<int, RoomInfo>();
     private readonly HashSet<int> visited = new HashSet<int>();
+    private readonly HashSet<int> surveyedPreview = new HashSet<int>();
     private readonly HashSet<(int, int)> links = new HashSet<(int, int)>();
     private Tilemap floor, walls;
     private int currentRoom = -1;
@@ -76,6 +77,29 @@ public sealed class MinimapController : MonoBehaviour
     }
 #endif
 
+    public static void RevealSurveyedNeighbors(int roomId)
+    {
+        if (Instance == null || Instance.floor == null) return;
+        foreach (int adjacent in DungeonRoomRegistry.GetConnectedRoomIds(Instance.floor, roomId)) Instance.surveyedPreview.Add(adjacent);
+        Instance.iconCacheFrame = -1;
+    }
+
+    public static void RevealSurveyedRoom(int roomId)
+    {
+        if (Instance == null || roomId < 0) return;
+        Instance.surveyedPreview.Add(roomId); Instance.iconCacheFrame = -1;
+    }
+
+    public static void RebuildCurrentFloor()
+    {
+        if (Instance == null) return;
+        var oldVisited = new HashSet<int>(Instance.visited);
+        var oldPreview = new HashSet<int>(Instance.surveyedPreview);
+        int oldCurrent = Instance.currentRoom;
+        Instance.RebuildFloor();
+        Instance.visited.UnionWith(oldVisited); Instance.surveyedPreview.UnionWith(oldPreview); Instance.currentRoom = oldCurrent;
+    }
+
     private void DiscoverRoom(int roomId)
     {
         currentRoom = roomId;
@@ -86,7 +110,7 @@ public sealed class MinimapController : MonoBehaviour
     {
         PlayerTurnActor player = PlayerTurnActor.Instance;
         floor = player != null ? player.FloorTilemap : null; walls = player != null ? player.WallsTilemap : null;
-        rooms.Clear(); links.Clear(); visited.Clear(); currentRoom = -1; fullMapOpen = false;
+        rooms.Clear(); links.Clear(); visited.Clear(); surveyedPreview.Clear(); currentRoom = -1; fullMapOpen = false;
         if (floor == null) return;
         foreach (Vector3Int cell in floor.cellBounds.allPositionsWithin)
         {
@@ -128,11 +152,11 @@ public sealed class MinimapController : MonoBehaviour
         Func<Vector2, Vector2> map = p => new Vector2(rect.x + (p.x - minX) / Mathf.Max(1, maxX - minX + 1) * rect.width,
             rect.yMax - (p.y - minY) / Mathf.Max(1, maxY - minY + 1) * rect.height);
         foreach ((int a, int b) in links)
-            if (visited.Contains(a) && visited.Contains(b)) DrawLine(map(rooms[a].Center), map(rooms[b].Center), new Color(.45f, .5f, .58f), 2f);
+            if (IsVisible(a) && IsVisible(b)) DrawLine(map(rooms[a].Center), map(rooms[b].Center), new Color(.45f, .5f, .58f), 2f);
         // 미니맵은 방 단위 구조도다. 실제 좌표 아이콘·플레이어 점을 얹으면 M 지도와 축척이 달라
         // 아이콘이 방 사이에 떠 보이므로, 아이콘은 해당 방 노드 안에 종류별로 나란히 그린다.
         RefreshIconCache();
-        foreach (RoomInfo room in rooms.Values.Where(r => visited.Contains(r.Id)))
+        foreach (RoomInfo room in rooms.Values.Where(r => IsVisible(r.Id)))
         {
             List<MapIconKind> kinds = iconCache.Where(i => i.Room == room.Id).Select(i => i.Kind).Distinct().OrderBy(k => k).ToList();
             const float iconSize = 6f, iconGap = 2f;
@@ -140,7 +164,7 @@ public sealed class MinimapController : MonoBehaviour
             Vector2 center = map(room.Center);
             Rect node = new Rect(center.x - nodeWidth * .5f, center.y - 9f, nodeWidth, 18f);
             bool current = room.Id == currentRoom;
-            Fill(node, current ? new Color(.2f, .85f, .65f) : new Color(.35f, .4f, .48f));
+            Fill(node, current ? new Color(.2f, .85f, .65f) : visited.Contains(room.Id) ? new Color(.35f, .4f, .48f) : new Color(.22f, .26f, .31f));
             if (current) Stroke(node, Color.white, 2f);
             float startX = node.center.x - (kinds.Count * (iconSize + iconGap) - iconGap) * .5f;
             for (int i = 0; i < kinds.Count; i++)
@@ -171,9 +195,9 @@ public sealed class MinimapController : MonoBehaviour
         foreach (Vector3Int cell in floor.cellBounds.allPositionsWithin)
         {
             int roomId = DungeonRoomRegistry.GetRoomId(floor, cell);
-            if (!visited.Contains(roomId) || !floor.HasTile(cell)) continue;
+            if (!IsVisible(roomId) || !floor.HasTile(cell)) continue;
             Rect tile = new Rect(mapRect.x + (cell.x - minX) * scale, mapRect.y + (maxY - cell.y) * scale, Mathf.Max(1f, scale), Mathf.Max(1f, scale));
-            Fill(tile, roomId == currentRoom ? new Color(.22f, .52f, .43f) : new Color(.28f, .34f, .43f));
+            Fill(tile, roomId == currentRoom ? new Color(.22f, .52f, .43f) : visited.Contains(roomId) ? new Color(.28f, .34f, .43f) : new Color(.16f, .19f, .24f));
             Stroke(tile, new Color(.12f, .16f, .22f), 1f);
             if (walls != null && walls.HasTile(cell)) Fill(tile, new Color(.09f, .11f, .15f));
         }
@@ -211,9 +235,11 @@ public sealed class MinimapController : MonoBehaviour
             else continue;
             Vector3Int cell = floor.WorldToCell(target.position);
             int room = DungeonRoomRegistry.GetRoomId(floor, cell);
-            if (room >= 0 && visited.Contains(room)) iconCache.Add((cell, room, kind));
+            if (room >= 0 && IsVisible(room)) iconCache.Add((cell, room, kind));
         }
     }
+
+    private bool IsVisible(int roomId) => visited.Contains(roomId) || surveyedPreview.Contains(roomId);
 
     private void DrawCellMarker(Rect rect, Vector3Int cell, int minX, int minY, int maxX, int maxY, Color color, float size)
     {

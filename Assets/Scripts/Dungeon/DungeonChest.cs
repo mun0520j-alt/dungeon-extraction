@@ -12,6 +12,7 @@ public sealed class DungeonChest : MonoBehaviour, ILootContainer
     private Vector3Int cell;
     private int floorNumber;
     private int lootSeed;
+    private int lootFloorBonus;
     private bool opened;
     private bool opening;
     private SpriteRenderer chestRenderer;
@@ -23,12 +24,18 @@ public sealed class DungeonChest : MonoBehaviour, ILootContainer
 
     public void Initialize(Tilemap floorTilemap, Vector3Int targetCell, int currentFloor, int seed)
     {
+        Initialize(floorTilemap, targetCell, currentFloor, seed, 0);
+    }
+
+    public void Initialize(Tilemap floorTilemap, Vector3Int targetCell, int currentFloor, int seed, int rarityFloorBonus)
+    {
         floor = floorTilemap;
         cell = targetCell;
         occupiedCells.Add(cell);
         chestsByCell[cell] = this;
         floorNumber = currentFloor;
         lootSeed = seed;
+        lootFloorBonus = Mathf.Max(0, rarityFloorBonus);
         transform.position = floor.GetCellCenterWorld(cell);
         name = $"Chest_F{floorNumber}_{cell.x}_{cell.y}";
 
@@ -139,7 +146,7 @@ public sealed class DungeonChest : MonoBehaviour, ILootContainer
             && rng.NextDouble() < M12SeasonState.Active.DropMultiplier - 1f) count++;
         for (int i = 0; i < count; i++)
         {
-            LootItemData definition = LootItemDatabase.RollForChest(floorNumber, rng);
+            LootItemData definition = LootItemDatabase.RollForChest(Mathf.Min(ExpeditionSession.FinalFloor, floorNumber + lootFloorBonus), rng);
             if (definition == null) continue;
             var item = new LootItemInstance(definition, foundInRaid: true);
             if (!TryAdd(item)) Debug.LogError($"[Chest] 5x5 상자에 {definition.Name}을 배치하지 못했습니다.");

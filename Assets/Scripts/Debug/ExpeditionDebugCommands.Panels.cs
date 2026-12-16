@@ -57,6 +57,10 @@ public sealed partial class ExpeditionDebugCommands
             }
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
+            if (GUILayout.Button("현재 방 즉시 조사")) { M3MeasurementAutomation.MarkDebugRun(); M12RoomSurveyState.DebugSurveyCurrentRoom(); }
+            if (GUILayout.Button("현재 방 비밀 방 강제")) { M3MeasurementAutomation.MarkDebugRun(); M12RoomSurveyState.DebugForceSecretForCurrentFloor(); }
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
             if (GUILayout.Button("현재 층 보스 처치")) DefeatCurrentFloorBoss();
             if (GUILayout.Button("엘리트 소환"))
             {

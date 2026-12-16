@@ -271,6 +271,7 @@ public class DungeonRunManager : MonoBehaviour
             int decorationCount = M10FloorDecorationPlacer.Place(i + 1, seed, floorTilemap, wallTilemap, floorRoot.transform);
             if (decorationCount > 0) Debug.Log($"[M10] F{i + 1} 장식 {decorationCount}개 배치 — Seed {seed}");
             DungeonRoomRegistry.Register(floorTilemap, layout, paintChunkSize);
+            M12RoomSurveyState.Plan(floorTilemap, wallTilemap, seed, i + 1);
             if (!bossFloor) SpawnDoors(layout, floorTilemap, wallTilemap, floorRoot.transform);
 
             floors.Add(layout);
